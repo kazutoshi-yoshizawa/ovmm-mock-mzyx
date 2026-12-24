@@ -63,7 +63,7 @@ t("お助けは出ない：何度めくったカードを 1 枚目にめくっ�
   m.tap(a[0]); eq(has(m.take(), "help").length, 0); eq(m.help, -1); run(m, 250); m.tap(a[1]);
   var e = has(run(m, 250), "match")[0]; eq([e.help, m.score.counts.help, m.score.expGain.m1], [false, 0, undefined]); eq(m.score.combo, 1);
 });
-t("HC の作戦は 3 秒", function () { eq(M.PEEK_MS, 3000); });
+t("HC の作戦は 2 秒", function () { eq(M.PEEK_MS, 2000); });
 t("後半：前半と同じ顔合わせ。同じ人の 2 枚がそろい、1,000 点（＋3 POINT）", function () {
   var m = toHalf2(start()), p = m.lineup.players;
   eq(m.cards.length, 12); p.concat([m.lineup.crew, m.lineup.hc]).forEach(function (id) { eq(of(m, id).length, 2, "1 人 2 枚"); });

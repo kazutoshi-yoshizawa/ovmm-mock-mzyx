@@ -198,7 +198,7 @@
       row.appendChild(hc ? goldRing(Faces.avatar(m, "58px")) : Faces.avatar(m, "58px", crew ? "#8E8E96" : "#ED6D00"));
       row.insertAdjacentHTML("beforeend", "<div class='intro-text'>" + (m.type === "player" ? "" : "<div class='sp-role" + (hc ? "" : " crew") + "'>" + esc(G.roleOf(m)) + "</div>") +
         (kanaOf(m) ? "<div class='kana'>" + esc(kanaOf(m)) + "</div>" : "") + "<div class='name'>" + (crew ? esc(m.name) : memberLine(m)) + "</div>" +
-        (hc ? "<div class='sub'>そろえると、<wbr>残りのカードが<wbr>3秒見える</div>" : crew ? "<div class='sub'>そろえると、<wbr>次の3組の<wbr>得点アップ</div>" : "") + "</div>" + newBadge(m));
+        (hc ? "<div class='sub'>そろえると、<wbr>残りのカードが<wbr>2秒見える</div>" : crew ? "<div class='sub'>そろえると、<wbr>次の3組の<wbr>得点アップ</div>" : "") + "</div>" + newBadge(m));
       list.appendChild(row);
     });
     if (match.newCards.length) setTimeout(function () { Sound.play("card"); }, 600);

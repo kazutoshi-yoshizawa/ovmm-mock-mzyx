@@ -27,9 +27,9 @@
   };
   /** 長い名前は「・」と空白のあとでだけ折り返す */
   function wrapName(s) { return esc(s).replace(/・/g, "・<wbr>").replace(/ /g, " <wbr>"); }
-  /** カードのすぐ下に出す名前。lead：前に付ける言葉（「この人は」） */
-  function labelHtml(m, lead) {
-    var role = G.roleOf(m), kana = G.kanaOf(m), top = (lead ? "<i>" + lead + "</i><wbr>" : "") + (role ? "<em" + (L.isCoach(m) ? " class='gold'" : "") + ">" + esc(role) + "</em>" : "");
+  /** カードのすぐ下に出す名前 */
+  function labelHtml(m) {
+    var role = G.roleOf(m), kana = G.kanaOf(m), top = (role ? "<em" + (L.isCoach(m) ? " class='gold'" : "") + ">" + esc(role) + "</em>" : "");
     return (top ? "<span class='l-top'>" + top + "</span>" : "") + (kana ? "<span class='l-kana'>" + wrapName(kana) + "</span>" : "") +
       "<b>" + (m.type === "player" ? "<span class='num'>#" + m.number + "</span> " : "") + wrapName(m.name) + "</b>";
   }
@@ -37,18 +37,12 @@
   /* ---------- カード ---------- */
   function kindOf(m) { return L.isCoach(m) ? "hc" : m.type === "crew" ? "crew" : "player"; }
   function tagOf(m) { return L.isCoach(m) ? "HC" : m.type === "crew" ? "CHEER" : "#" + m.number; }
-  /** カードの表。kind：face（顔）／name（名前だけ。写真は無い） */
-  G.front = function (m, kind) {
+  /** カードの表（顔写真と札） */
+  G.front = function (m) {
     var el = document.createElement("div");
-    el.className = "mc-face mc-front " + kindOf(m) + " " + kind;
-    if (kind === "face") {
-      el.appendChild(Faces.avatar(m, "var(--fs)"));
-      el.insertAdjacentHTML("beforeend", "<span class='tag'>" + tagOf(m) + "</span>");
-    } else {
-      var kana = G.kanaOf(m);
-      el.innerHTML = (m.type === "player" ? "<span class='nc-num'>" + m.number + "</span>" : "<span class='nc-role'>" + esc(G.roleOf(m)) + "</span>") +
-        "<span class='nc-name'>" + wrapName(m.name) + "</span>" + (kana ? "<span class='nc-kana' style='--kw:" + (kana.replace(/ /g, "").length + 0.4 * (kana.split(" ").length - 1)).toFixed(1) + "'>" + wrapName(kana) + "</span>" : "");
-    }
+    el.className = "mc-face mc-front " + kindOf(m);
+    el.appendChild(Faces.avatar(m, "var(--fs)"));
+    el.insertAdjacentHTML("beforeend", "<span class='tag'>" + tagOf(m) + "</span>");
     return el;
   };
   G.back = function () { var el = document.createElement("div"); el.className = "mc-face mc-back"; return el; };
@@ -61,8 +55,8 @@
       var cell = document.createElement("div"), who = G.members[c.id]; cell.className = "cell";
       var b = document.createElement("button"); b.type = "button"; b.className = "mc"; b.setAttribute("data-i", i);
       b.style.animationDelay = (i * 0.65 / m.cards.length).toFixed(3) + "s";
-      var inner = document.createElement("div"); inner.className = "mc-in"; inner.appendChild(G.back()); inner.appendChild(G.front(who, c.kind)); b.appendChild(inner);
-      var lbl = document.createElement("div"); lbl.className = "lbl"; lbl.innerHTML = labelHtml(who, m.half === 2 ? "この人は" : "");
+      var inner = document.createElement("div"); inner.className = "mc-in"; inner.appendChild(G.back()); inner.appendChild(G.front(who)); b.appendChild(inner);
+      var lbl = document.createElement("div"); lbl.className = "lbl"; lbl.innerHTML = labelHtml(who);
       cell.appendChild(b); cell.appendChild(lbl); f.appendChild(cell);
       return { el: cell, btn: b, inner: inner, lbl: lbl, key: "" };
     });
@@ -85,15 +79,15 @@
   function sync() {
     var m = G.m, peek = m.phase === "peek";
     G.cells.forEach(function (q, i) {
-      var c = m.cards[i], open = !c.gone && (c.up || peek), wrong = m.back && (m.back.a === i || m.back.b === i);
-      var name = !c.gone && c.up && c.kind === "face" && (m.half === 1 || wrong);      // 前半はめくるたび、後半は不一致のときだけ
+      var c = m.cards[i], open = !c.gone && (c.up || peek);
+      var name = !c.gone && c.up;      // めくるたびに名前を出す（前半も後半も）
       var key = [open, c.gone, name, m.help === i].join();
       if (key === q.key) return;
       q.key = key;
       q.btn.classList.toggle("up", open); q.btn.classList.toggle("gone", c.gone); q.btn.classList.toggle("help", m.help === i); q.btn.disabled = c.gone;
       q.lbl.classList.toggle("on", !!name);
       var who = G.members[c.id];
-      q.btn.setAttribute("aria-label", c.gone ? "そろったカード" : !open ? "カード " + (i + 1) : c.kind === "name" ? (G.roleOf(who) || "背番号" + who.number) + " " + who.name : m.half === 1 ? who.name + "の顔" : "顔のカード");
+      q.btn.setAttribute("aria-label", c.gone ? "そろったカード" : !open ? "カード " + (i + 1) : who.name + "の顔");
     });
     var s = m.score, all = m.cards.length / 2, done = all - m.left() / 2, dk = done + "/" + all;
     if (dk !== footKey.dots) {
@@ -128,7 +122,7 @@
   };
   G.startHalf = function (half) {
     G.m.startHalf(half); G.active = true; G.paused = G.buzzer = false; G.intro = INTRO_MS; G.timers = []; clearFx();
-    build(); bigText(half === 1 ? "ティップオフ！" : "後半スタート！", "start", { sub: half === 1 ? "同じ顔をそろえよう" : "顔と名前をそろえよう", ms: INTRO_MS + 250, top: 46 });
+    build(); bigText(half === 1 ? "ティップオフ！" : "後半スタート！", "start", { sub: half === 1 ? "同じ顔をそろえよう" : "新しい顔ぶれ！", ms: INTRO_MS + 250, top: 46 });
     Sound.play("whistle"); hud(); loop.start();
   };
   G.score = function () { return G.m ? G.m.score.score : 0; };
@@ -314,9 +308,9 @@
   G.result = function () {
     var m = G.m, s = m.score;
     return { court: m.court.id, score: s.score, timeline: m.timeline.slice(), pairs: s.pairs, counts: s.counts, expGain: s.expGain,
-      played: Object.keys(m.used), mvp: L.pickMvp(s, m.half1.players, m.first.players[0]) };
+      played: Object.keys(m.used), mvp: L.pickMvp(s, m.pool.players, m.first.players[0]) };
   };
-  G.star = function () { var m = G.m; return L.halftimeStar(m.score, m.half1.players, m.first.players[0]); };
+  G.star = function () { var m = G.m; return L.halftimeStar(m.score, m.pool.players, m.first.players[0]); };
 
   window.Game = G;
 })();

@@ -123,11 +123,11 @@
   /* ---------- 遊び方 ---------- */
   function mini(m, kind, cls) {
     var d = document.createElement("div"); d.className = "mini " + (cls || "");
-    d.appendChild(kind === "back" ? G.back() : G.front(m, kind)); return d;
+    d.appendChild(kind === "back" ? G.back() : G.front(m)); return d;
   }
   function renderHowto() {
     var m = byId.p13 || MEMBERS[0];
-    [["howto-1", ["back", "face"]], ["howto-2", ["face", "face"]], ["howto-3", ["face", "name"]]].forEach(function (q) {
+    [["howto-1", ["back", "face"]], ["howto-2", ["face", "face"]], ["howto-3", ["back", "back"]]].forEach(function (q) {
       var box = $(q[0]); box.innerHTML = ""; q[1].forEach(function (k) { box.appendChild(mini(m, k)); });
     });
   }
@@ -222,9 +222,9 @@
     var body = $("half-body"), m = byId[G.star()], res = G.result(), seen = S.data.triviaSeen, idx = seen[m.id] || 0;
     if (TRIVIA[m.id]) { seen[m.id] = idx + 1; S.save(); }     // プチ情報は毎回ちがう項目を順番に
     var got = Object.keys(res.expGain).indexOf(m.id) >= 0;
-    body.innerHTML = "<div class='half-score'><small>SCORE</small><b>" + num(res.score) + "</b></div><div class='half-next'><div class='pic-cards' id='half-pic'></div><div><b>後半は<wbr>顔と名前を<wbr>そろえよう</b><small>顔のカードと、<wbr>名前のカードで1組</small></div></div>" +
+    body.innerHTML = "<div class='half-score'><small>SCORE</small><b>" + num(res.score) + "</b></div><div class='half-next'><div class='pic-cards' id='half-pic'></div><div><b>後半は<wbr>新しい顔ぶれ</b><small>同じ顔を<wbr>そろえよう</small></div></div>" +
       "<div class='fb-head'>" + (got ? "前半でいちばん早くそろえた選手" : "本日の出場選手") + "</div>";
-    $("half-pic").appendChild(mini(m, "face")); $("half-pic").appendChild(mini(m, "name"));
+    $("half-pic").appendChild(mini(m, "back")); $("half-pic").appendChild(mini(m, "back"));
     var card = introCard(m, idx); card.classList.add("flip-in"); body.appendChild(card);
     show("halftime");
   }

@@ -11,11 +11,10 @@ L.COURTS.forEach(function (c) {
   [1, 2].forEach(function (half) {
     t("配る：" + c.name + "・" + (half === 1 ? "前半" : "後半"), function () {
       for (var seed = 1; seed <= 50; seed++) {
-        var rng = L.rng(seed), cards = L.deal(L.pickLineup(POOL, {}, c, rng), half, rng), ids = uniq(cards.map(function (x) { return x.id; }));
+        var rng = L.rng(seed), cards = L.deal(L.pickLineup(POOL, {}, c, rng), rng), ids = uniq(cards.map(function (x) { return x.id; }));
         eq(cards.length, c.cols * c.rows, "枚数"); eq(ids.length, cards.length / 2, "人数");
         ids.forEach(function (id) {
-          var two = cards.filter(function (x) { return x.id === id; }).map(function (x) { return x.kind; }).sort();
-          eq(two, half === 1 ? ["face", "face"] : ["face", "name"], "1 人 2 枚");
+          eq(count(cards, function (x) { return x.id === id; }), 2, "1 人 2 枚");
         });
         eq([count(ids, function (x) { return /^p/.test(x); }), count(ids, function (x) { return /^c/.test(x); }), count(ids, function (x) { return x === "s1"; }), count(ids, function (x) { return x === "m1"; })], [c.players, 1, 1, 0], "顔ぶれ");
       }
@@ -23,14 +22,9 @@ L.COURTS.forEach(function (c) {
   });
 });
 t("枚数は 12・16・20", function () { eq(L.COURTS.map(function (c) { return c.cols * c.rows; }), [12, 16, 20]); });
-t("判定：前半は同じ人の顔どうし", function () {
-  var a = { id: "p1", kind: "face" }, b = { id: "p1", kind: "face" }, c = { id: "p2", kind: "face" };
-  eq([L.isPair(a, b, 1), L.isPair(a, c, 1), L.isPair(a, a, 1)], [true, false, false]);
-});
-t("判定：後半は顔と名前だけ。顔どうし・名前どうしは必ず不一致", function () {
-  function k(id, kind) { return { id: id, kind: kind }; }
-  eq([L.isPair(k("p1", "face"), k("p1", "name"), 2), L.isPair(k("p1", "name"), k("p1", "face"), 2), L.isPair(k("p1", "face"), k("p2", "name"), 2),
-    L.isPair(k("p1", "face"), k("p1", "face"), 2), L.isPair(k("p1", "name"), k("p1", "name"), 2)], [true, true, false, false, false]);
+t("判定：同じ人の 2 枚がそろう（前半も後半も同じ）", function () {
+  var a = { id: "p1" }, b = { id: "p1" }, c = { id: "p2" };
+  eq([L.isPair(a, b), L.isPair(a, c), L.isPair(a, a)], [true, false, false]);
 });
 t("連続ゴール：1.0 → 1.2 → … → 上限 2.0、不一致で数え直し", function () {
   var s = L.newScore(), m = [];
@@ -38,8 +32,8 @@ t("連続ゴール：1.0 → 1.2 → … → 上限 2.0、不一致で数え直�
   eq(m, [1, 1.2, 1.4, 1.6, 1.8, 2, 2, 2]); eq(s.score, 1000 + 1200 + 1400 + 1600 + 1800 + 6000); eq(s.counts.maxCombo, 8);
   L.missPair(s); eq(s.combo, 0); eq(pair(s, "p1").pts, 1000);
 });
-t("後半は 1,500 点。ハーフが変わると連続ゴールは 0 から", function () {
-  var s = L.newScore(); pair(s, "p1"); pair(s, "p2"); L.nextHalf(s); eq(s.combo, 0); eq(pair(s, "p1").pts, 1500); eq(pair(s, "p2").pts, 1800);
+t("後半も 1,000 点。ハーフが変わると連続ゴールは 0 から", function () {
+  var s = L.newScore(); pair(s, "p1"); pair(s, "p2"); L.nextHalf(s); eq(s.combo, 0); eq(pair(s, "p1").pts, 1000); eq(pair(s, "p2").pts, 1200);
 });
 t("CHEER TIME：そのあとの 3 組だけ +1.0（SEIRENES の組そのものには付かない）", function () {
   var s = L.newScore(), m = [];
@@ -50,7 +44,7 @@ t("CHEER TIME：そのあとの 3 組だけ +1.0（SEIRENES の組そのもの�
 t("CHEER TIME：重ねても残りは 3・ハーフをまたいで続く・不一致では減らない", function () {
   var s = L.newScore(); pair(s, CREW); pair(s, "p1"); eq(s.cheer, 2);
   eq(pair(s, "c2").mult, 1.4 + 1); eq(s.cheer, 3);
-  L.missPair(s); eq(s.cheer, 3); L.nextHalf(s); eq(s.cheer, 3); eq(pair(s, "p1").pts, 3000); eq(s.cheer, 2);
+  L.missPair(s); eq(s.cheer, 3); L.nextHalf(s); eq(s.cheer, 3); eq(pair(s, "p1").pts, 2000); eq(s.cheer, 2);
 });
 t("3 POINT・ナイスメモリー・ブザービーター・コートクリアは倍率なし", function () {
   [[{ three: true }, 500], [{ nice: true }, 300], [{ buzzer: true }, 1000], [{ three: true, buzzer: true }, 1500]].forEach(function (c) {

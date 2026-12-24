@@ -70,12 +70,11 @@ t("お助けのターンでそろえても、連続ゴールは動かない。3 
   match(m, p[3]); eq(m.score.combo, 1); var e = has(two(m, a[0], a[1]), "match")[0]; eq([e.help, e.three, e.nice, e.pts, m.score.combo, m.help], [true, false, false, 1000, 1, -1]);
   match(m, p[1]); eq(m.score.combo, 2);
 });
-t("後半：顔と名前でそろう。不一致のとき、表の顔カードだけを知らせる", function () {
-  var m = toHalf2(start()), p = m.lineup.players; function k(id, kind) { return of(m, id).filter(function (i) { return m.cards[i].kind === kind; })[0]; }
-  eq(has(two(m, k(p[0], "face"), k(p[1], "face")), "miss")[0].who.length, 2); run(m, 700);
-  eq(has(two(m, k(p[0], "name"), k(p[1], "name")), "miss")[0].who.length, 0); run(m, 700);
-  eq(has(two(m, k(p[2], "face"), k(p[1], "name")), "miss")[0].who, [k(p[2], "face")]); run(m, 700);
-  eq(has(two(m, k(p[3], "name"), k(p[3], "face")), "match")[0].pts, 2000);
+t("後半：前半と同じ顔合わせ。同じ人の 2 枚がそろい、1,000 点（＋3 POINT）", function () {
+  var m = toHalf2(start()), p = m.lineup.players;
+  eq(m.cards.length, 12); p.concat([m.lineup.crew, m.lineup.hc]).forEach(function (id) { eq(of(m, id).length, 2, "1 人 2 枚"); });
+  var ev = miss(m, of(m, p[0])[0], of(m, p[1])[0]); eq(Object.keys(has(ev, "miss")[0]).sort(), ["a", "b", "t"]);
+  eq(has(match(m, p[2]), "match")[0].pts, 1500);
 });
 t("時計：24 秒で終わる（刻み方を変えても同じ）", function () {
   [1, 7, 16.7, 333, 5000, 60000].forEach(function (dt) {
@@ -129,11 +128,25 @@ t("コートクリア・前半：出た回数の少ない人から", function ()
   var counts = {}; POOL.players.forEach(function (id) { counts[id] = 5; }); ["p1", "p2", "p3", "p5"].forEach(function (id) { counts[id] = 0; }); ["p8", "p11", "p13", "p14"].forEach(function (id) { counts[id] = 1; });
   var m = start({ counts: counts }); eq(m.lineup.players.slice().sort(), ["p1", "p2", "p3", "p5"]); clearAll(m); eq(m.lineup.players.slice().sort(), ["p11", "p13", "p14", "p8"]);
 });
-t("後半：最初の場は前半の最初の場と同じ顔ぶれ。配り直しは前半に出た人から、まだそろえていない人を優先", function () {
+t("後半：最初の場は、前半に出ていない選手を優先した新しい顔ぶれ。HC は同じ、SEIRENES は別の 1 人", function () {
   for (var seed = 1; seed <= 20; seed++) {
-    var m = start({ seed: seed }), a = m.lineup; clearAll(m); run(m, 1000); var b = m.lineup; toHalf2(m); eq(m.lineup, a); eq(m.cards.filter(function (c) { return c.kind === "name"; }).length, 6);
-    m.time = 24000; clearAll(m); run(m, 1000); eq(m.lineup.players.slice().sort(), b.players.slice().sort(), "前半の配り直しで出た人"); eq(m.lineup.crew, b.crew);
-    m.time = 24000; clearAll(m); var all = a.players.concat(b.players); ok(m.lineup.players.every(function (id) { return all.indexOf(id) >= 0; }), "前半に出ていない人がいる");
+    var m = start({ seed: seed }), a = m.lineup; toHalf2(m); var b = m.lineup;
+    ok(b.players.every(function (id) { return a.players.indexOf(id) < 0; }), "前半と同じ選手がいる"); ok(b.crew !== a.crew, "SEIRENES が同じ"); eq(b.hc, a.hc);
+    m.time = 24000; clearAll(m); var c = m.lineup, seen = a.players.concat(b.players);
+    ok(c.players.every(function (id) { return seen.indexOf(id) < 0; }), "配り直しも、まだ出ていない選手から"); ok(c.crew !== b.crew);
+  }
+});
+t("スター：前半・後半・配り直しを重ねても落ちない。同じ場に同じ人は 1 組、SEIRENES と HC は 1 人ずつ", function () {
+  for (var seed = 1; seed <= 20; seed++) {
+    var m = start({ seed: seed, court: "star" });
+    for (var half = 1; half <= 2; half++) {
+      if (half === 2) toHalf2(m);
+      for (var n = 0; n < 4; n++) {
+        var ids = m.cards.map(function (c) { return c.id; }), u = ids.filter(function (x, i) { return ids.indexOf(x) === i; });
+        eq([ids.length, u.length, u.filter(function (x) { return /^p/.test(x); }).length, u.filter(function (x) { return /^c/.test(x); }).length, u.filter(function (x) { return x === "s1"; }).length], [20, 10, 8, 1, 1]);
+        m.time = 24000; clearAll(m); run(m, 1000);
+      }
+    }
   }
 });
 t("進み方（1 秒ごとの得点）は 48 個で、最後は試合の得点", function () {

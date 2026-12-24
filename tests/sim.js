@@ -40,7 +40,7 @@ function play(court, keep, ms, seed, counts) {
       m.tap(choose()); on(m.take()); next = wait();
     }
   });
-  Object.keys(Object.assign({}, m.used, m.used2)).forEach(id => { counts[id] = (counts[id] || 0) + 1; });
+  Object.keys(m.used).forEach(id => { counts[id] = (counts[id] || 0) + 1; });
   const s = m.score; return { score: s.score, pairs: s.pairs, clear: s.counts.clear, exp: Object.values(s.expGain).reduce((a, b) => a + b, 0), help: s.counts.help, buzzer: s.counts.buzzer, combo: s.counts.maxCombo, three: s.counts.three, nice: s.counts.nice };
 }
 console.log("各 " + N.toLocaleString() + " 試合の平均\n");

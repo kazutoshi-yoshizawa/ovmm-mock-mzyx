@@ -6,7 +6,7 @@
 
   /* ---------- 数値（ここだけ直せば変わる。バランスは tests/sim.js で確かめる） ---------- */
   L.P = {
-    PAIR: [1000, 1500],                 // 1 組そろえたとき（前半・後半）
+    PAIR: 1000,                         // 1 組そろえたとき（前半も後半も同じ）
     COMBO_STEP: 0.2, COMBO_MAX: 2,      // 連続ゴールの倍率
     CHEER_ADD: 1, CHEER_PAIRS: 3,       // CHEER TIME：そのあとの 3 組の倍率に +1.0
     THREE: 500, NICE: 300, BUZZER: 1000, CLEAR: 3000,   // 倍率をかけずに足すもの
@@ -71,31 +71,26 @@
   L.pickLineup = function (pool, counts, court, rng) {
     return { players: order(pool.players, counts, rng, any).slice(0, court.players), crew: order(pool.crew, counts, rng, any)[0], hc: L.HC_ID };
   };
-  /** 前半の配り直し：まだこの試合に出ていない選手から（足りなければ出た人からも）。SEIRENES は別の 1 人。used：{ id: この試合で出た場の数 } */
-  L.refill1 = function (pool, counts, used, cur, court, rng) {
+  /** 配り直しと、後半の最初の場：まだこの試合に出ていない選手から（足りなければ出た人からも）。SEIRENES は別の 1 人。used：{ id: この試合で出た場の数 } */
+  L.refill = function (pool, counts, used, cur, court, rng) {
     function fresh(id) { return !used[id]; }
     var sum = {}; pool.players.concat(pool.crew).forEach(function (id) { sum[id] = (counts[id] || 0) + (used[id] || 0); });
     return { players: order(pool.players, sum, rng, fresh).slice(0, court.players),
       crew: order(pool.crew.filter(function (id) { return id !== cur.crew; }), sum, rng, fresh)[0], hc: cur.hc };
   };
-  /** 後半の配り直し：前半に出た人から、後半にまだそろえていない人を優先。used2：{ id: 後半に出た場の数 }、done：{ id: 後半にそろえた } */
-  L.refill2 = function (half1, used2, done, court, rng) {
-    function left(id) { return !done[id]; }
-    return { players: order(half1.players, used2, rng, left).slice(0, court.players), crew: order(half1.crew, used2, rng, left)[0], hc: L.HC_ID };
-  };
 
   /* ---------- 配る・判定 ---------- */
-  /** 場のカード。前半は顔 2 枚、後半は顔 1 枚＋名前 1 枚。
+  /** 場のカード。1 人につき顔カード 2 枚（前半も後半も同じ）。
    * up：めくって表になっている、gone：そろって消えた、flips：めくった回数、seen：見たことがある（HC の作戦で見えた分も） */
-  L.deal = function (lineup, half, rng) {
+  L.deal = function (lineup, rng) {
     var cards = [];
     lineup.players.concat([lineup.crew, lineup.hc]).forEach(function (id) {
-      ["face", half === 1 ? "face" : "name"].forEach(function (kind) { cards.push({ id: id, kind: kind, up: false, gone: false, flips: 0, seen: false }); });
+      for (var n = 0; n < 2; n++) cards.push({ id: id, up: false, gone: false, flips: 0, seen: false });
     });
     return L.shuffleArray(cards, rng);
   };
-  /** そろったか。後半は、顔どうし・名前どうしは必ず不一致 */
-  L.isPair = function (a, b, half) { return a !== b && a.id === b.id && (half === 1 || a.kind !== b.kind); };
+  /** そろったか：同じ人の 2 枚 */
+  L.isPair = function (a, b) { return a !== b && a.id === b.id; };
   /** 相手のカードの位置 */
   L.partner = function (cards, i) {
     for (var j = 0; j < cards.length; j++) if (j !== i && cards[j].id === cards[i].id) return j;
@@ -115,7 +110,7 @@
   L.scorePair = function (s, o) {
     if (!o.help) s.combo++;                              // お助けのターンは、連続ゴールが増えも減りもしない
     var c = s.counts, cheer = s.cheer > 0, mult = L.comboMult(s.combo) + (cheer ? L.P.CHEER_ADD : 0);
-    var pts = Math.round(L.P.PAIR[s.half - 1] * mult), bonus = 0;
+    var pts = Math.round(L.P.PAIR * mult), bonus = 0;
     var three = !!o.three && !o.help, nice = !!o.nice && !o.help && !three;
     if (three) { bonus += L.P.THREE; c.three++; }
     if (nice) { bonus += L.P.NICE; c.nice++; }

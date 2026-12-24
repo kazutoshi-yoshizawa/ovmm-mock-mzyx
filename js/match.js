@@ -26,22 +26,23 @@
       back: null,            // 裏に戻る待ち { a, b, left }
       help: -1,              // お助けで明るくしているカード
       missed: {},            // この場で「相手を見たことがあるのに外した」人
-      used: {}, used2: {}, done2: {}, half1: { players: [], crew: [] }, events: []
+      used: {},              // この試合で出た人 { id: 出た場の数 }
+      events: []
     };
     ["startHalf", "tap", "update", "take", "upCards", "left"].forEach(function (k) { m[k] = API[k].bind(null, m); });
     return m;
   };
 
   function emit(m, ev) { m.events.push(ev); return ev; }
-  function addOnce(list, id) { if (list.indexOf(id) < 0) list.push(id); }
   function everyone(q) { return q.players.concat([q.crew, q.hc]); }
 
   function deal(m, lineup) {
-    m.lineup = lineup; m.cards = L.deal(lineup, m.half, m.rng); m.turn = m.judge = m.back = null; m.help = -1; m.missed = {};
-    var used = m.half === 1 ? m.used : m.used2;
-    everyone(lineup).forEach(function (id) { used[id] = (used[id] || 0) + 1; });
-    if (m.half === 1) { lineup.players.forEach(function (id) { addOnce(m.half1.players, id); }); addOnce(m.half1.crew, lineup.crew); }
+    m.lineup = lineup; m.cards = L.deal(lineup, m.rng); m.turn = m.judge = m.back = null; m.help = -1; m.missed = {};
+    everyone(lineup).forEach(function (id) { m.used[id] = (m.used[id] || 0) + 1; });
   }
+
+  /** 次の場の顔ぶれ（配り直し・後半の最初） */
+  function next(m) { return L.refill(m.pool, m.counts, m.used, m.lineup, m.court, m.rng); }
 
   var API = {
     /** 表になっているカードの番号（HC の作戦で見えている分は入らない） */
@@ -51,7 +52,7 @@
     startHalf: function (m, half) {
       if (half === 2) L.nextHalf(m.score);
       m.half = half; m.time = L.HALF_MS; m.phase = "play"; m.hold = 0;
-      deal(m, m.first);                                        // 後半の最初の場は、前半の最初の場と同じ顔ぶれ
+      deal(m, half === 1 ? m.first : next(m));                 // 後半の最初の場は、まだ出ていない人を優先した新しい顔ぶれ
     },
     /** カードをタップ。めくれたら true */
     tap: function (m, i) {
@@ -107,7 +108,7 @@
     }
     c.up = true; c.seen = true; c.flips++;
     L.countFlip(m.score, c.id);
-    emit(m, { t: "flip", i: i, id: c.id, kind: c.kind, first: first });
+    emit(m, { t: "flip", i: i, id: c.id, first: first });
     if (first && m.turn.help) { m.help = p; L.useHelp(m.score); emit(m, { t: "help", i: i, partner: p }); }
   }
   function flipBack(m) {
@@ -120,23 +121,22 @@
   function resolve(m) {
     var q = m.turn, a = m.cards[q.a], b = m.cards[q.b], s = m.score, last = m.phase === "last", go = m.phase === "play" && m.time > 0;   // go：試合が続く
     m.turn = m.judge = null; m.help = -1;
-    if (!L.isPair(a, b, m.half)) {
+    if (!L.isPair(a, b)) {
       L.missPair(s);
       if (q.known) m.missed[a.id] = true;
       m.back = { a: q.a, b: q.b, left: m.backMs };
-      emit(m, { t: "miss", a: q.a, b: q.b, who: m.half === 2 ? [q.a, q.b].filter(function (i) { return m.cards[i].kind === "face"; }) : [] });
+      emit(m, { t: "miss", a: q.a, b: q.b });
       return;
     }
     a.up = b.up = false; a.gone = b.gone = true;
     var crew = a.id === m.lineup.crew, ev = L.scorePair(s, { id: a.id, crew: crew, flips: a.flips + b.flips, three: q.three, nice: q.nice, buzzer: last, help: q.help });
     ev.t = "match"; ev.a = q.a; ev.b = q.b; ev.crew = crew; ev.hc = a.id === L.HC_ID; emit(m, ev);
-    if (m.half === 2) m.done2[a.id] = true;
     var rest = API.left(m);
     if (!go) return;                                           // 時間切れのあとは、場が空になってもコートクリアにしない。HC の作戦も無い
     if (!rest) {
       emit(m, { t: "clear", pts: L.scoreClear(s) });
       m.phase = "deal"; m.hold = M.DEAL_MS;
-      deal(m, m.half === 1 ? L.refill1(m.pool, m.counts, m.used, m.lineup, m.court, m.rng) : L.refill2(m.half1, m.used2, m.done2, m.court, m.rng));
+      deal(m, next(m));
       emit(m, { t: "deal", ids: everyone(m.lineup) });
     } else if (ev.hc) {
       m.phase = "peek"; m.hold = M.PEEK_MS;

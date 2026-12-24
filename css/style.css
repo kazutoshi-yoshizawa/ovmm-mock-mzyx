@@ -509,16 +509,6 @@ body.paused #scr-game *, body.paused #scr-game *::before, body.paused #scr-game 
 .tag { position: absolute; left: 0; top: 0; padding: 0 6px 1px; border-radius: 0 0 8px 0; background: var(--orange); color: #fff; font-size: clamp(11px, calc(var(--cw) * .15), 17px); font-weight: 900; line-height: 1.35; }
 .mc-front.hc { border: 3px solid var(--hc); } .hc .tag { background: var(--hc); color: #1c1503; }
 .mc-front.crew { border-color: #C9C9D0; } .crew .tag { background: #E9E9EE; color: #111113; font-size: clamp(9.5px, calc(var(--cw) * .125), 14px); }
-/* 名前カード（後半）：背番号を大きく＋名前＋ふりがな */
-.mc-front.name { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: linear-gradient(#2c2c31, #17171a); text-align: center; line-height: 1.1; word-break: keep-all; }
-.nc-num { font-size: min(calc(var(--cw) * .42), calc(var(--ch) * .34)); font-weight: 900; line-height: 1; color: var(--orange-l); }
-.nc-name { font-size: calc(var(--cw) * .15); font-weight: 900; }
-/* ふりがなは必ず 1 行。--kw（字数）から、カードの幅に収まる大きさにする（説明の絵 .mini だけは小さすぎるので折り返す） */
-.nc-kana { font-size: min(max(9px, calc(var(--cw) * .105)), calc((var(--cw) - 8px) / var(--kw, 8))); line-height: 1.12; white-space: nowrap; color: #D6D6DC; }
-.mini .nc-kana { font-size: 9px; white-space: normal; }
-.nc-role { font-size: calc(var(--cw) * .128); font-weight: 900; line-height: 1.3; color: var(--orange-l); }
-.crew .nc-name { font-size: calc(var(--cw) * .22); } .hc .nc-role { color: #FFD65A; }
-.mc-front.hc.name { background: linear-gradient(#352a0c, #17130a); }
 /* カードのすぐ下の名前。下の端をそろえ、行が増えたらカードの下のほうへ伸びる */
 .lbl { position: absolute; z-index: 3; left: 50%; bottom: 1px; transform: translateX(-50%); width: max-content; max-width: calc(var(--cw) + 16px); min-height: calc(var(--lab) - 3px); padding: 1px; border-radius: 7px; background: rgba(8,8,9,.9); display: flex; flex-direction: column; justify-content: center; text-align: center; line-height: 1.12; word-break: keep-all; pointer-events: none; opacity: 0; transition: opacity .12s ease; }
 .lbl.on { opacity: 1; }

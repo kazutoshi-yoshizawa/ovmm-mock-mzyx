@@ -788,3 +788,12 @@ body.reduce .hc-bar { transform: none !important; }
   .new-badge { padding-left: 3px; padding-right: 3px; }
   .court-btn small { font-size: 11px; } .court-btn:disabled small { font-size: 10px; }
 }
+/* 今回の順位：幅のせまい画面でも 1 行に収める（「ランク外　10位まであと ◯点」が 2 行に割れていた） */
+.rank-head small, .rank-head span { white-space: nowrap; }
+@media (max-width: 380px) {
+  .result-body .rank-head { gap: 7px; padding-left: 6px; padding-right: 6px; }
+  .result-body .rank-head small, .result-body .rank-head small:last-child { font-size: 12px; }
+  .result-body .rank-head small b { font-size: 14px; }
+  .rank-head.out span { font-size: 18px; }
+  .rank-head span b { font-size: 34px; }
+}

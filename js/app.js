@@ -27,7 +27,7 @@
     next.querySelectorAll(".scroll").forEach(function (s) { s.scrollTop = 0; });
     current = name;
     var scn = { game: "game", halftime: "half", result: "result", coupon: null }[name];
-    Sound.scene(scn || "home");   // BGM の場面（小節の頭で切り替わる）
+    if (scn !== null) Sound.scene(scn || "home");   // BGM の場面（小節の頭で切り替わる）
     if (name === "howto") renderHowto();
     if (name === "home") renderHome();
     if (name === "cards") renderCards();

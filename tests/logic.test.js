@@ -82,10 +82,21 @@ t("コートの解放：ルーキー → レギュラー → スター", functio
   eq(open({}), [true, false, false]); eq(open({ rookie: { plays: 1 }, regular: { plays: 0 } }), [true, true, false]); eq(open({ rookie: { plays: 1 }, regular: { plays: 1 } }), [true, true, true]);
 });
 t("カードのレベル：0・20・60・150・300", function () { eq([0, 19, 20, 59, 60, 150, 300, 999].map(L.levelFromExp), [1, 1, 2, 2, 3, 4, 5, 5]); });
-t("称号：8 個。条件のちょうど境目", function () {
-  eq(L.TITLES.length, 8); eq(L.evalTitles({}, MEMBERS), []);
-  eq(L.evalTitles({ stats: { clears: 0, maxCombo: 5, buzzers: 0, maxThree: 2, maxPairs: 14 }, courts: { star: { plays: 0 } } }, MEMBERS), []);
-  var all = { stats: { clears: 1, maxCombo: 6, buzzers: 1, maxThree: 3, maxPairs: 15 }, courts: { star: { plays: 1 } }, cards: {}, mvp: {} };
+t("クイズ：正解は 1 つ・選択肢は 3 つで重ならない・対象外の人は出ない", function () {
+  var rng = L.rng(4), all = H.members(), bad = all.filter(function (m) { return m.inGame === false; }).map(function (m) { return m.name; });
+  MEMBERS.filter(function (m) { return m.type === "player" || m.type === "crew"; }).forEach(function (m) {
+    for (var i = 0; i < 40; i++) {
+      var q = L.makeQuiz(m, all, rng); eq(q.choices.length, 3);
+      eq(q.choices.filter(function (c, k) { return q.choices.indexOf(c) !== k; }).length, 0);
+      ok(q.choices[q.answer] === (q.kind === "name2number" ? "#" + m.number : m.name), "正解の位置");
+      ok(!q.choices.some(function (c) { return bad.indexOf(c) >= 0; }), "対象外の人が選択肢に");
+    }
+  });
+});
+t("称号：9 個。条件のちょうど境目", function () {
+  eq(L.TITLES.length, 9); eq(L.evalTitles({}, MEMBERS), []);
+  eq(L.evalTitles({ stats: { clears: 0, maxCombo: 5, buzzers: 0, maxThree: 2, maxPairs: 14, quizCorrect: 4 }, courts: { star: { plays: 0 } } }, MEMBERS), []);
+  var all = { stats: { clears: 1, maxCombo: 6, buzzers: 1, maxThree: 3, maxPairs: 15, quizCorrect: 5 }, courts: { star: { plays: 1 } }, cards: {}, mvp: {} };
   MEMBERS.forEach(function (m) { all.cards[m.id] = { met: true, exp: 0 }; if (m.type === "player") all.mvp[m.id] = 1; });
   eq(L.evalTitles(all, MEMBERS), L.TITLES.map(function (x) { return x.id; }));
   all.cards.m1.met = false; delete all.mvp.p5; var g = L.evalTitles(all, MEMBERS); ok(g.indexOf("allmet") < 0 && g.indexOf("mvpall") < 0);

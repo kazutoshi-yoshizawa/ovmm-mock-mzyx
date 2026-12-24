@@ -45,6 +45,11 @@
   /* ---------- 設定 ---------- */
   /** 動きを減らす：設定か、端末の「視差効果を減らす」 */
   var mqReduce = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  function vib(pattern) {
+    var ua = navigator.userActivation;
+    if (ua && !ua.hasBeenActive) return;
+    if (S.data.settings.vibrate && navigator.vibrate) { try { navigator.vibrate(pattern); } catch (e) { /* */ } }
+  }
   function reduceOn() { return !!(S.data.settings.reduceMotion || (mqReduce && mqReduce.matches)); }
   function soundLabels() {
     var on = !!S.data.settings.sound;
@@ -138,7 +143,7 @@
   function startMatch() {
     if (!S.data.seenHowto) { afterHowto = "play"; show("howto"); return; }
     var court = L.court(courtId()), seed = seedOf();
-    match = { court: court.id, lineup: L.pickLineup(POOL, S.data.appear, court, seed === undefined ? rng : L.rng(seed)), appeared: {}, newCards: [] };
+    match = { court: court.id, lineup: L.pickLineup(POOL, S.data.appear, court, seed === undefined ? rng : L.rng(seed)), appeared: {}, newCards: [], quizExp: {}, quizCorrect: false };
     var counts = {}; Object.keys(S.data.appear).forEach(function (id) { counts[id] = S.data.appear[id]; });
     G.start({ court: court.id, pool: POOL, counts: counts, lineup: match.lineup, members: byId, balto: byId[L.BALTO_ID], best: S.data.courts[court.id].best, reduce: reduceOn(), slow: !!S.data.settings.slow, seed: seed });
     meet(lineupIds(), true);
@@ -218,16 +223,173 @@
     return h + "</svg></div>";
   }
 
-  /* ---------- ハーフタイム（選手紹介カード 1 枚と、後半の説明） ---------- */
+  /* ---------- ハーフタイム（3 択クイズ → 答えの人の紹介カード → 後半の説明） ---------- */
   function startHalftime() {
-    var body = $("half-body"), m = byId[G.star()], res = G.result(), seen = S.data.triviaSeen, idx = seen[m.id] || 0;
-    if (TRIVIA[m.id]) { seen[m.id] = idx + 1; S.save(); }     // プチ情報は毎回ちがう項目を順番に
-    var got = Object.keys(res.expGain).indexOf(m.id) >= 0;
-    body.innerHTML = "<div class='half-score'><small>SCORE</small><b>" + num(res.score) + "</b></div><div class='half-next'><div class='pic-cards' id='half-pic'></div><div><b>後半は<wbr>新しい顔ぶれ</b><small>同じ顔を<wbr>そろえよう</small></div></div>" +
-      "<div class='fb-head'>" + (got ? "前半でいちばん早くそろえた選手" : "本日の出場選手") + "</div>";
-    $("half-pic").appendChild(mini(m, "back")); $("half-pic").appendChild(mini(m, "back"));
-    var card = introCard(m, idx); card.classList.add("flip-in"); body.appendChild(card);
+    var body = $("half-body"), lu = match.lineup;
+    // 出題するのは、前半の場に出ていた人。選手を多めに、SEIRENES も。ヘッドコーチ・バルトは出題しない
+    var askable = rng() < 0.75 || !byId[lu.crew] ? lu.players.map(function (id) { return byId[id]; }) : [byId[lu.crew]];
+    var m = askable[Math.floor(rng() * askable.length)];
+    var fq = DEBUG && (location.search.match(/[?&]quiz=([^&]+)/) || [])[1];   // ?debug=1&quiz=c3（確かめ用）
+    if (fq && byId[fq]) m = byId[fq];
+    var q = L.makeQuiz(m, MEMBERS, rng);
+    match.quiz = q;
+    body.innerHTML = "<div class='half-score'><small>SCORE</small><b id='half-score-num'>" + num(G.score()) + "</b></div>";
+    var box = document.createElement("div"); box.className = "quiz";
+    box.innerHTML = "<div class='quiz-label'>ハーフタイムクイズ</div><div class='quiz-q'>" + q.question + "</div>";
+    var pic = document.createElement("div"); pic.className = "quiz-pic";
+    pic.appendChild(Faces.avatar(m, "128px", "#ED6D00"));
+    if (q.kind !== "face2name") {
+      var nm = document.createElement("div"); nm.className = "quiz-name";
+      nm.innerHTML = (kanaOf(m) ? "<div class='kana'>" + esc(kanaOf(m)) + "</div>" : "") + "<div class='name'>" + esc(m.name) + "</div>";
+      pic.appendChild(nm);
+    }
+    box.appendChild(pic);
+    var ch = document.createElement("div"); ch.className = "quiz-choices";
+    q.choices.forEach(function (text, i) {
+      var b = document.createElement("button");
+      b.className = "btn btn-choice"; b.textContent = text;
+      b.addEventListener("click", function () { Sound.unlock(); answerQuiz(i, ch, box); });
+      ch.appendChild(b);
+    });
+    box.appendChild(ch);
+    body.appendChild(box);
     show("halftime");
+  }
+  /** ハーフタイムクイズの答え合わせ（正解も不正解も派手に。点滅はしない） */
+  function answerQuiz(i, ch, box) {
+    var q = match.quiz;
+    if (q.done) return;
+    q.done = true;
+    var ok = i === q.answer, red = reduceOn();
+    var btns = ch.querySelectorAll("button"), chosen = btns[i], right = btns[q.answer];
+    btns.forEach(function (b) { b.disabled = true; });
+    chosen.classList.add("chosen");
+    var m = q.member;
+    // 大きな「正解！」「おしい！」
+    var burst = document.createElement("div");
+    burst.className = "quiz-burst " + (ok ? "ok" : "ng");
+    burst.textContent = ok ? "正解！" : "おしい！";
+    $("app").appendChild(burst);
+    setTimeout(function () { burst.remove(); }, 1700);
+
+    var fb = document.createElement("div"); fb.className = "quiz-feedback " + (ok ? "ok" : "ng");
+    fb.appendChild(hoopAnim(ok));
+    if (ok) {
+      chosen.classList.add("right", "glow");
+      match.quizCorrect = true;
+      match.quizExp[m.id] = (match.quizExp[m.id] || 0) + 10;
+      var before = G.score();
+      G.addScore(L.QUIZ_BONUS);   // 倍率は掛けない
+      fb.insertAdjacentHTML("beforeend", "<div class='fb-line'>ボーナス <span class='bonus'>+<span id='bonus-num'>0</span></span></div>" +
+        "<small>" + esc(m.name) + " のカードに経験値 +10</small>");
+      Sound.play("correct"); vib([40, 60, 40, 60, 80]);
+      if (window.FX && !red) FX.rain(170, { spread: 1500, life: 3600, fill: 0.35 });
+      else domConfetti(30);
+      setTimeout(function () { bonusFly(before, G.score()); }, red ? 50 : 350);
+    } else {
+      chosen.classList.add("wrong", "shake");
+      setTimeout(function () { right.classList.add("right", "reveal"); }, red ? 0 : 450);
+      fb.insertAdjacentHTML("beforeend", "<div class='fb-line'>正解は「" + esc(q.choices[q.answer]) + "」</div>" +
+        "<small>顔と名前を覚えて、次は正解を！</small>");
+      Sound.play("wrong"); vib([60, 40, 60]);
+      setTimeout(function () { Sound.play("rim"); }, red ? 0 : 520);
+    }
+    box.appendChild(fb);
+    setTimeout(function () { fb.scrollIntoView({ behavior: red ? "auto" : "smooth", block: "nearest" }); }, 60);
+    // 選手紹介カード（めくれるように出る。プチ情報は毎回ちがう項目を順番に）
+    setTimeout(function () {
+      var seenT = S.data.triviaSeen || (S.data.triviaSeen = {});
+      var idx = seenT[m.id] || 0;
+      if (TRIVIA[m.id]) { seenT[m.id] = idx + 1; S.save(); }
+      if (!ok) fb.insertAdjacentHTML("beforeend", "<div class='fb-head'>正解はこの人</div>");
+      var card = introCard(m, idx);
+      card.classList.add("flip-in");
+      fb.appendChild(card);
+      Sound.play("flip");
+      var next = document.createElement("button");
+      next.className = "btn btn-main btn-lg wide"; next.textContent = "次へ（メンバーチェンジ）";
+      next.addEventListener("click", showSubs);
+      fb.appendChild(next);
+      setTimeout(function () { card.scrollIntoView({ behavior: red ? "auto" : "smooth", block: "start" }); }, 80);
+    }, red ? 200 : ok ? 1500 : 1300);
+  }
+  /** ゴールの絵：正解はスウィッシュ、不正解はリングにはじかれる（SVG・CSS の動き） */
+  function hoopAnim(ok) {
+    var el = document.createElement("div");
+    el.className = "hoop-anim " + (ok ? "swish" : "miss");
+    var net = "";
+    for (var k = 0; k <= 6; k++) net += "<line x1='" + (60 + k * 13.3) + "' y1='62' x2='" + (72 + k * 9.3) + "' y2='100'/>";
+    el.innerHTML = "<svg viewBox='0 0 220 120' aria-hidden='true'>" +
+      "<rect class='hb' x='55' y='4' width='110' height='56' rx='5'/><rect class='hb-in' x='88' y='24' width='44' height='26'/>" +
+      "<g class='net'>" + net + "<line x1='64' y1='76' x2='156' y2='76'/><line x1='70' y1='90' x2='150' y2='90'/></g>" +
+      "<g class='ball-g'><circle class='hball' cx='110' cy='-26' r='15'/><path class='hball-l' d='M95 -26 H125 M110 -41 V-11'/></g>" +
+      "<ellipse class='rim' cx='110' cy='62' rx='52' ry='7'/></svg>";
+    return el;
+  }
+  /** 「+1,000」がカウントアップして、上のスコアへ飛んでいく */
+  function bonusFly(from, to) {
+    var num = $("bonus-num"), pill = $("half-score-num");
+    if (!num || !pill) return;
+    var red = reduceOn();
+    if (red) { num.textContent = "1,000"; pill.textContent = to.toLocaleString(); return; }
+    var t0 = performance.now(), k0 = -1;
+    (function step(now) {
+      var k = Math.min(1, (now - t0) / 600), v = Math.round(1000 * k / 10) * 10;
+      num.textContent = v.toLocaleString();
+      var tick = Math.floor(k * 10);
+      if (tick !== k0) { k0 = tick; Sound.play("count", tick); }
+      if (k < 1) return requestAnimationFrame(step);
+      // 飛ばす：数字の写しを上のスコアへ
+      var src = num.parentNode.getBoundingClientRect(), dst = pill.getBoundingClientRect(), app = $("app").getBoundingClientRect();
+      var fly = document.createElement("div");
+      fly.className = "bonus-fly"; fly.textContent = "+1,000";
+      fly.style.left = (src.left - app.left) + "px"; fly.style.top = (src.top - app.top) + "px";
+      $("app").appendChild(fly);
+      requestAnimationFrame(function () {
+        fly.style.transform = "translate(" + (dst.left - src.left) + "px," + (dst.top - src.top) + "px) scale(.6)";
+        fly.style.opacity = "0.2";
+      });
+      setTimeout(function () {
+        fly.remove(); Sound.play("coin");
+        pill.parentNode.classList.add("hit");
+        var s0 = performance.now();
+        (function up(n2) {
+          var kk = Math.min(1, (n2 - s0) / 450);
+          pill.textContent = Math.round(from + (to - from) * kk).toLocaleString();
+          if (kk < 1) requestAnimationFrame(up);
+        })(s0);
+      }, 520);
+    })(t0);
+  }
+
+  /** メンバーチェンジ：下がる人 → 入る人（後半の最初の顔ぶれ）。前半から続けて出る人とヘッドコーチは出さない */
+  function showSubs() {
+    if (current !== "halftime") return;
+    var sb = G.subs(), body = $("half-body"), rows = [];
+    function pairs(outs, ins, crew) {
+      var o = outs.filter(function (id) { return ins.indexOf(id) < 0; }), n = ins.filter(function (id) { return outs.indexOf(id) < 0; });
+      n.forEach(function (id, i) { if (o[i]) rows.push({ out: byId[o[i]], in: byId[id], crew: crew }); });
+    }
+    pairs(sb.out.players, sb.in.players, false); pairs([sb.out.crew], [sb.in.crew], true);
+    body.innerHTML = "<div class='subs-title'>メンバーチェンジ</div>";
+    rows.forEach(function (s, i) {
+      var isNew = !S.card(s.in.id).met;
+      var row = document.createElement("div");
+      row.className = "sub-row"; row.style.animationDelay = (i * 0.3) + "s";
+      var out = document.createElement("div"); out.className = "sub-side out";
+      out.appendChild(Faces.avatar(s.out, "64px", "#6E6E76"));
+      out.insertAdjacentHTML("beforeend", "<div class='sub-tag'>OUT</div><div class='sub-name'>" + (s.crew ? esc(s.out.name) : memberLine(s.out)) + "</div>");
+      var arrow = document.createElement("div"); arrow.className = "sub-arrow"; arrow.textContent = "→";
+      var inn = document.createElement("div"); inn.className = "sub-side in";
+      inn.appendChild(Faces.avatar(s.in, "64px", "#ED6D00"));
+      inn.insertAdjacentHTML("beforeend", "<div class='sub-tag'>IN" + (s.crew ? "　SEIRENES" : "") + (isNew ? "・NEW" : "") + "</div>" + (kanaOf(s.in) ? "<div class='kana'>" + esc(kanaOf(s.in)) + "</div>" : "") + "<div class='sub-name'>" + (s.crew ? esc(s.in.name) : memberLine(s.in)) + "</div>");
+      row.appendChild(out); row.appendChild(arrow); row.appendChild(inn);
+      body.appendChild(row);
+    });
+    if (!rows.length) body.insertAdjacentHTML("beforeend", "<div class='small-note'>後半も同じ顔ぶれです</div>");
+    body.insertAdjacentHTML("beforeend", "<button class='btn btn-main btn-xl wide' data-act='half-next'>後半スタート</button>");
+    body.scrollTop = 0;
+    Sound.play("whistle");
   }
 
   /* ---------- 結果 ---------- */
@@ -245,6 +407,8 @@
     ct.top = ct.top.slice(0, 10);
     st.maxPairs = Math.max(st.maxPairs, res.pairs); st.maxCombo = Math.max(st.maxCombo, c.maxCombo); st.maxThree = Math.max(st.maxThree, c.three);
     st.clears += c.clear; st.buzzers += c.buzzer;
+    if (match.quizCorrect) st.quizCorrect = (st.quizCorrect || 0) + 1;
+    Object.keys(match.quizExp).forEach(function (id) { res.expGain[id] = (res.expGain[id] || 0) + match.quizExp[id]; });   // クイズの経験値 +10
     if (res.mvp.mvp) d.mvp[res.mvp.id] = (d.mvp[res.mvp.id] || 0) + 1;   // 注目選手は MVP の回数に数えない
     // 経験値（もらった人だけを、もらった順に）
     var gains = Object.keys(res.expGain).map(function (id) {
@@ -310,7 +474,7 @@
     h += "<div class='res-sec'>これまでの記録<small>" + L.court(res.court).name + "</small></div>" + rankListHtml(info);
     var c = res.counts;
     h += "<div class='res-stats'><div><small>そろえた組</small><b>" + res.pairs + "</b></div><div><small>最長の連続ゴール</small><b>" + c.maxCombo + "</b></div><div><small>コートクリア</small><b>" + c.clear + "</b></div></div>" +
-      "<div class='shot-line'><span>3 POINT <b>" + c.three + "</b></span><span>ナイスメモリー <b>" + c.nice + "</b></span><span>ブザービーター <b>" + c.buzzer + "</b></span></div>";
+      "<div class='shot-line'><span>3 POINT <b>" + c.three + "</b></span><span>ナイスメモリー <b>" + c.nice + "</b></span><span>ブザービーター <b>" + c.buzzer + "</b></span><span>クイズ <b>" + (match.quizCorrect ? "正解" : "−") + "</b></span></div>";
     // 「得点の進み方」のグラフと「獲得した経験値」の欄は出さない（姉妹作に合わせた。経験値そのものは今までどおり入る）
     if (info.opened) h += "<div class='opened'>「<b>" + info.opened.name + "</b>」コートが選べるようになりました<small>ホームのコート選びから</small></div>";
     if (info.newTitles.length) h += "<div class='res-sec'>称号を獲得</div>" + badges(L.TITLES.filter(function (t) { return info.newTitles.indexOf(t.id) >= 0; }), info.newTitles);

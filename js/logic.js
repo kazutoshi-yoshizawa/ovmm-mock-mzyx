@@ -233,6 +233,55 @@
     return { w: len + 2 * t, h: h, dots: dots };
   };
 
+  L.QUIZ_BONUS = 1000;       // ハーフタイムクイズの正解（1 組ぶん。倍率は掛けない）
+  /* ---------- クイズ ---------- */
+  /**
+   * kind: "face2name"（写真→名前）/ "name2number"（名前→背番号）/ "role"（写真と名前→役職）
+   * 返り値 { kind, member, question, choices:[文字], answer: index }
+   */
+  L.makeQuiz = function (member, members, rng, kind) {
+    var pool, label, question;
+    if (!kind) {
+      kind = member.type === "player" && rng() < 0.5 ? "name2number" : "face2name";
+    }
+    members = L.gameMembers(members);
+    if (kind === "name2number") {
+      pool = members.filter(function (m) { return m.type === "player" && m.id !== member.id; });
+      label = function (m) { return "#" + m.number; };
+      question = "この選手の背番号は？";
+    } else if (kind === "role") {
+      pool = members.filter(function (m) { return m.type === "staff" && m.role !== member.role; });
+      label = function (m) { return m.role; };
+      question = "この人の役職は？";
+    } else if (member.type === "player" || member.type === "crew") {
+      // 選手はほかの選手、クルーはほかのクルーの名前から
+      pool = members.filter(function (m) { return m.id !== member.id && m.type === member.type; });
+      label = function (m) { return m.name; };
+      question = "この人はだれ？";
+    } else {
+      // ヘッドコーチ・バルト：おたがいの名前を先に、足りない分は選手の名前から（クルーの英字名は混ぜない）
+      var others = members.filter(function (m) { return m.id !== member.id && m.type !== "player" && m.type !== "crew"; });
+      var players = L.shuffleArray(members.filter(function (m) { return m.type === "player"; }), rng);
+      pool = others.concat(players);
+      label = function (m) { return m.name; };
+      question = "この人はだれ？";
+      var ans = label(member), seen0 = {}, wrong0 = [];
+      seen0[ans] = true;
+      pool.forEach(function (m) { var t = label(m); if (wrong0.length < 2 && !seen0[t]) { seen0[t] = true; wrong0.push(t); } });
+      var ch0 = L.shuffleArray([ans].concat(wrong0), rng);
+      return { kind: kind, member: member, question: question, choices: ch0, answer: ch0.indexOf(ans) };
+    }
+    var answerText = label(member);
+    var seen = {}; seen[answerText] = true;
+    var wrong = [];
+    L.shuffleArray(pool.slice(), rng).forEach(function (m) {
+      var t = label(m);
+      if (wrong.length < 2 && !seen[t]) { seen[t] = true; wrong.push(t); }
+    });
+    var choices = L.shuffleArray([answerText].concat(wrong), rng);
+    return { kind: kind, member: member, question: question, choices: choices, answer: choices.indexOf(answerText) };
+  };
+
   /* ---------- 称号 ---------- */
   L.TITLES = [
     { id: "clear1", name: "はじめてのコートクリア", desc: "時間内に場のカードを全部そろえる" },
@@ -242,7 +291,8 @@
     { id: "pairs15", name: "1試合15組", desc: "1試合で15組そろえる" },
     { id: "allmet", name: "全員集合", desc: "24人全員に出会う" },
     { id: "mvpall", name: "全員が主役", desc: "14選手全員を MVP に" },
-    { id: "star1", name: "スターの舞台へ", desc: "スターのコートで1回終える" }
+    { id: "star1", name: "スターの舞台へ", desc: "スターのコートで1回終える" },
+    { id: "quiz5", name: "物知り", desc: "クイズに5回正解" }
   ];
   /** save と members から、達成している称号 id の一覧 */
   L.evalTitles = function (save, members) {
@@ -253,7 +303,7 @@
     when(st.clears >= 1, "clear1"); when(st.maxCombo >= 6, "combo6"); when(st.buzzers >= 1, "buzzer1"); when(st.maxThree >= 3, "three3"); when(st.maxPairs >= 15, "pairs15");
     when(members.length && members.every(function (m) { return cards[m.id] && cards[m.id].met; }), "allmet");
     when(players.length && players.every(function (m) { return mvp[m.id] > 0; }), "mvpall");
-    when(courts.star && courts.star.plays >= 1, "star1");
+    when(courts.star && courts.star.plays >= 1, "star1"); when(st.quizCorrect >= 5, "quiz5");
     return got;
   };
 

@@ -797,3 +797,112 @@ body.reduce .hc-bar { transform: none !important; }
   .rank-head.out span { font-size: 18px; }
   .rank-head span b { font-size: 34px; }
 }
+
+/* ---------- ハーフタイムの 3 択クイズ（2026-12-24・ピンボールから写した） ---------- */
+.quiz { display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center; }
+.quiz-label { background: var(--orange); border-radius: 999px; padding: 4px 14px; font-weight: 900; font-size: 14px; }
+.quiz-q { font-size: 24px; font-weight: 900; }
+.quiz-pic { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.quiz-name .name { font-size: 22px; font-weight: 900; }
+.quiz-choices { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.btn-choice { min-height: 60px; font-size: 20px; line-height: 1.25; width: 100%; white-space: normal; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); box-shadow: 0 5px 0 #000; }
+.btn-choice.right { background: var(--orange); color: #fff; box-shadow: 0 5px 0 var(--orange-d); }
+.btn-choice.wrong { background: #55555c; color: #fff; box-shadow: 0 5px 0 #2a2a2e; }
+.quiz-feedback { width: 100%; border-radius: 18px; padding: 14px; background: var(--panel); display: flex; flex-direction: column; gap: 10px; animation: introIn .35s both; font-size: 16px; line-height: 1.5; }
+.quiz-feedback b { font-size: 26px; }
+.quiz-feedback.ok b { color: var(--orange-l); }
+/* クイズの答え合わせ */
+.quiz-burst { position: absolute; left: 50%; top: 30%; z-index: 46; pointer-events: none; font-weight: 900; white-space: nowrap;
+  transform: translate(-50%, -50%); -webkit-text-stroke: 3px var(--bg); paint-order: stroke fill; animation: burstIn 1.6s ease-out forwards; }
+.quiz-burst.ok { font-size: 76px; color: var(--orange-l); text-shadow: 0 6px 0 #000, 0 0 30px rgba(237,109,0,.95), 0 0 60px rgba(255,154,60,.6); }
+.quiz-burst.ng { font-size: 60px; color: #fff; text-shadow: 0 6px 0 #000, 0 0 22px rgba(142,142,150,.9); animation-name: burstNg; }
+@keyframes burstIn {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.2) rotate(-8deg); }
+  16% { opacity: 1; transform: translate(-50%, -50%) scale(1.25) rotate(3deg); }
+  26% { transform: translate(-50%, -50%) scale(.92) rotate(-1deg); }
+  36% { transform: translate(-50%, -50%) scale(1.05); }
+  46% { transform: translate(-50%, -50%) scale(1); }
+  80% { opacity: 1; transform: translate(-50%, -56%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -70%) scale(1); }
+}
+@keyframes burstNg {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.5); }
+  15% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+  25% { transform: translate(-52%, -50%) scale(1); }
+  33% { transform: translate(-48%, -50%); }
+  41% { transform: translate(-51%, -50%); }
+  49% { transform: translate(-50%, -50%); }
+  80% { opacity: 1; transform: translate(-50%, -54%); }
+  100% { opacity: 0; transform: translate(-50%, -62%); }
+}
+.btn-choice { transition: transform .2s, box-shadow .4s, background-color .3s; }
+.btn-choice.glow { animation: swell .6s cubic-bezier(.2,.9,.3,1.4) forwards; box-shadow: 0 5px 0 var(--orange-d), 0 0 26px rgba(255,154,60,.85); }
+@keyframes swell { 0% { transform: scale(1); } 45% { transform: scale(1.09); } 100% { transform: scale(1.04); } }
+.btn-choice.shake { animation: shakeX .5s ease-in-out; }
+@keyframes shakeX { 15% { transform: translateX(-12px); } 30% { transform: translateX(10px); } 45% { transform: translateX(-8px); } 60% { transform: translateX(6px); } 75% { transform: translateX(-3px); } 100% { transform: none; } }
+.btn-choice.reveal { animation: reveal .8s ease-out forwards; }
+@keyframes reveal { 0% { box-shadow: 0 5px 0 var(--orange-d), 0 0 0 rgba(255,154,60,0); } 50% { box-shadow: 0 5px 0 var(--orange-d), 0 0 30px rgba(255,154,60,.9); } 100% { box-shadow: 0 5px 0 var(--orange-d), 0 0 16px rgba(255,154,60,.6); } }
+.btn-choice:disabled { opacity: 1; }
+.btn-choice.wrong.chosen { opacity: .85; }
+.quiz-feedback .fb-line { font-size: 20px; font-weight: 900; }
+.quiz-feedback.ng .fb-line { color: #fff; }
+.bonus { color: var(--orange-l); font-size: 30px; font-variant-numeric: tabular-nums; }
+.bonus-fly { position: absolute; z-index: 47; pointer-events: none; font-size: 30px; font-weight: 900; color: var(--orange-l); text-shadow: 0 3px 0 #000;
+  transition: transform .5s cubic-bezier(.5,0,.8,.4), opacity .5s ease-in; }
+/* ゴールの絵 */
+.hoop-anim { align-self: center; width: 200px; height: 110px; margin: -4px 0 -6px; }
+.hoop-anim svg { width: 100%; height: 100%; overflow: visible; }
+.hoop-anim .hb { fill: #EDEDEF; stroke: #111; stroke-width: 2; }
+.hoop-anim .hb-in { fill: none; stroke: var(--orange); stroke-width: 3; }
+.hoop-anim .net line { stroke: #fff; stroke-width: 1.6; }
+.hoop-anim .net { transform-origin: 110px 62px; }
+.hoop-anim .rim { fill: none; stroke: var(--orange); stroke-width: 5; }
+.hoop-anim .hball { fill: #E8741E; stroke: #3a1a05; stroke-width: 1.6; }
+.hoop-anim .hball-l { stroke: #3a1a05; stroke-width: 1.4; fill: none; }
+.hoop-anim .ball-g { transform-box: view-box; }
+.hoop-anim.swish .ball-g { animation: swishDrop .9s cubic-bezier(.45,0,.6,1) .1s both; }
+.hoop-anim.swish .net { animation: netSwish .6s ease-out .55s; }
+@keyframes swishDrop { 0% { transform: translate(0, -10px); opacity: 1; } 55% { transform: translate(0, 88px); opacity: 1; } 100% { transform: translate(0, 150px); opacity: 0; } }
+@keyframes netSwish { 30% { transform: scaleY(1.18) scaleX(.92); } 60% { transform: scaleY(.95); } 100% { transform: none; } }
+.hoop-anim.miss .ball-g { animation: rimOut 1.1s cubic-bezier(.3,0,.6,1) .1s both; }
+.hoop-anim.miss .rim { animation: rimWobble .5s ease-out .48s; transform-origin: 110px 62px; transform-box: view-box; }
+@keyframes rimOut {
+  0% { transform: translate(-30px, -10px); }
+  40% { transform: translate(-22px, 68px); }
+  65% { transform: translate(28px, 18px) rotate(120deg); }
+  100% { transform: translate(110px, 120px) rotate(260deg); opacity: 0; }
+}
+@keyframes rimWobble { 25% { transform: rotate(-4deg); } 50% { transform: rotate(3deg); } 75% { transform: rotate(-1.5deg); } 100% { transform: none; } }
+@media (max-height: 680px) { .quiz-burst.ok { font-size: 64px; } .hoop-anim { width: 170px; height: 94px; } }
+.half-score.hit { border-color: var(--orange); box-shadow: 0 0 18px rgba(237,109,0,.55); animation: hitPop .45s ease-out; }
+@keyframes hitPop { 40% { transform: scale(1.12); } }
+body.reduce .bonus-fly { display: none; }
+body.reduce .quiz-burst { animation: none; opacity: 1; }
+/* 見やすさ（姉妹作と同じ） */
+.quiz-label { font-size: 15px; background: var(--tag); }
+.btn-choice { border-color: #5A5A62; }
+.btn-choice.right { border-color: var(--orange-l); }
+.btn-choice.wrong.chosen { opacity: 1; }
+.quiz-feedback { border: 1px solid var(--line); padding: 13px; }
+.quiz-feedback small { font-size: 14px; color: var(--sub); }
+.quiz-feedback .fb-head { padding-top: 1px; }
+.quiz-feedback .half-next { text-align: left; }
+/* ---------- ハーフタイムのメンバーチェンジ（2026-12-24・ピンボールから写した） ---------- */
+.subs-title { text-align: center; font-size: 26px; font-weight: 900; color: var(--orange-l); }
+.sub-row { display: flex; align-items: center; gap: 6px; padding: 12px 8px; border-radius: 18px; background: var(--panel); animation: introIn .45s both; }
+.sub-side { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.sub-side.out { opacity: .65; }
+.sub-side .sub-name { font-size: 16px; }
+.sub-tag { font-size: 13px; font-weight: 900; background: var(--bg); border-radius: 999px; padding: 1px 10px; }
+.sub-side.in .sub-tag { background: var(--orange); }
+.sub-arrow { flex: none; font-size: 30px; font-weight: 900; color: var(--orange); }
+.subs-title { color: var(--text); }
+.subs-title::after { content: ""; display: block; width: 44px; height: 3px; border-radius: 2px; background: var(--orange); margin: 6px auto 0; }
+.sub-row { border: 1px solid var(--line); padding: 11px 7px; }
+.sub-side.out { opacity: 1; }                       /* 下がる人は、顔と札だけ控えめに。名前は読める明るさのまま */
+.sub-side.out .avatar { opacity: .65; }
+.sub-side.out .sub-name, .sub-side.out .num, .sub-side.out .team { color: var(--sub); }
+.sub-side.out .sub-tag { color: var(--sub); box-shadow: inset 0 0 0 1px var(--line); }
+.sub-side.in .sub-tag { background: var(--tag); }
+.sub-name { font-size: 16px; font-weight: 900; line-height: 1.2; word-break: keep-all; overflow-wrap: anywhere; }
+.sub-side .kana { font-size: 11px; color: var(--sub); }

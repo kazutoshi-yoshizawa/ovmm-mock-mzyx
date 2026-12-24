@@ -14,7 +14,7 @@
       seenHowto: false,
       court: "rookie",      // 選んでいるコート
       courts: { rookie: court(), regular: court(), star: court() },
-      stats: { plays: 0, maxPairs: 0, maxCombo: 0, clears: 0, buzzers: 0, maxThree: 0 },
+      stats: { plays: 0, maxPairs: 0, maxCombo: 0, clears: 0, buzzers: 0, maxThree: 0, quizCorrect: 0 },
       mvp: {},          // id -> MVP になった回数
       cards: {},        // id -> { met: true, exp: 0 }
       appear: {},       // id -> 出た回数（1 試合に 1 回）

@@ -131,6 +131,10 @@
     Sound.play("whistle"); hud(); loop.start();
   };
   G.score = function () { return G.m ? G.m.score.score : 0; };
+  /** メンバーチェンジ：前半の終わりの顔ぶれ（out）と、後半の最初の顔ぶれ（in） */
+  G.subs = function () { return { out: G.m.lineup, in: G.m.planHalf2() }; };
+  /** ハーフタイムクイズのボーナス（倍率は掛けない。試合の時計が止まっているあいだに足す） */
+  G.addScore = function (n) { if (G.m) G.m.score.score += n; };
   G.stop = function () { loop.stop(); G.active = false; G.timers = []; clearFx(); };
   G.pause = function () { if (!G.active || G.paused) return false; step(); if (!G.active) return false; G.paused = true; document.body.classList.add("paused"); return true; };
   G.resume = function () { G.paused = false; document.body.classList.remove("paused"); G.last = performance.now(); };

@@ -128,6 +128,14 @@ t("コートクリア・前半：出た回数の少ない人から", function ()
   var counts = {}; POOL.players.forEach(function (id) { counts[id] = 5; }); ["p1", "p2", "p3", "p5"].forEach(function (id) { counts[id] = 0; }); ["p8", "p11", "p13", "p14"].forEach(function (id) { counts[id] = 1; });
   var m = start({ counts: counts }); eq(m.lineup.players.slice().sort(), ["p1", "p2", "p3", "p5"]); clearAll(m); eq(m.lineup.players.slice().sort(), ["p11", "p13", "p14", "p8"]);
 });
+t("メンバーチェンジ：先に決めた後半の顔ぶれが、そのまま後半の場になる。何度聞いても同じ", function () {
+  var m = start(); m.time = 5; run(m, 50); eq(m.phase, "done");
+  var a = m.planHalf2(), b = m.planHalf2(); ok(a === b, "聞くたびに変わる");
+  var first = m.lineup; m.startHalf(2);
+  eq(m.lineup.players, a.players); eq(m.lineup.crew, a.crew); eq(m.lineup.hc, first.hc);
+  ok(a.crew !== first.crew, "SEIRENES が同じ"); ok(a.players.every(function (id) { return first.players.indexOf(id) < 0; }), "ルーキーで選手が残った");
+  ok(m.second === null);
+});
 t("後半：最初の場は、前半に出ていない選手を優先した新しい顔ぶれ。HC は同じ、SEIRENES は別の 1 人", function () {
   for (var seed = 1; seed <= 20; seed++) {
     var m = start({ seed: seed }), a = m.lineup; toHalf2(m); var b = m.lineup;

@@ -29,7 +29,7 @@
       used: {},              // この試合で出た人 { id: 出た場の数 }
       events: []
     };
-    ["startHalf", "tap", "update", "take", "upCards", "left"].forEach(function (k) { m[k] = API[k].bind(null, m); });
+    ["startHalf", "planHalf2", "tap", "update", "take", "upCards", "left"].forEach(function (k) { m[k] = API[k].bind(null, m); });
     return m;
   };
 
@@ -49,10 +49,12 @@
     upCards: function (m) { var r = []; m.cards.forEach(function (c, i) { if (c.up) r.push(i); }); return r; },
     left: function (m) { return m.cards.filter(function (c) { return !c.gone; }).length; },
     take: function (m) { var e = m.events; m.events = []; return e; },
+    /** 後半の最初の顔ぶれを先に決める（ハーフタイムのメンバーチェンジで見せるため）。何度呼んでも同じ */
+    planHalf2: function (m) { return m.second || (m.second = next(m)); },
     startHalf: function (m, half) {
       if (half === 2) L.nextHalf(m.score);
       m.half = half; m.time = L.HALF_MS; m.phase = "play"; m.hold = 0;
-      deal(m, half === 1 ? m.first : next(m));                 // 後半の最初の場は、まだ出ていない人を優先した新しい顔ぶれ
+      deal(m, half === 1 ? m.first : (m.second || next(m))); m.second = null;                 // 後半の最初の場は、まだ出ていない人を優先した新しい顔ぶれ
     },
     /** カードをタップ。めくれたら true */
     tap: function (m, i) {

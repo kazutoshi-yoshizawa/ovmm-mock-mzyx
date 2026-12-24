@@ -5,11 +5,12 @@
   var L = window.Logic, M = window.Match;
   var INTRO_MS = 1100;          // ハーフの始めに配って見せる間。時計はまだ動かしていない
   var END_MS = 1700;            // 「ハーフタイム」「タイムアップ」を見せる長さ
+  var BUZZER_MS = 1200;         // 「ブザービーター！」を見せてから「ハーフタイム」「タイムアップ」に替えるまで
   var CALL_MS = 950;            // 名前のコール（出てから薄れて消えるまで。その間も次をめくれる）
 
   var G = {
     m: null, members: {}, cells: [], clock: 0, timers: [], running: false, raf: 0, last: 0, intro: 0,
-    paused: false, active: false, reduce: false, best: 0, onHalfEnd: null, onMeet: null
+    paused: false, active: false, buzzer: false, reduce: false, best: 0, onHalfEnd: null, onMeet: null
   };
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); }
@@ -46,7 +47,7 @@
     } else {
       var kana = G.kanaOf(m);
       el.innerHTML = (m.type === "player" ? "<span class='nc-num'>" + m.number + "</span>" : "<span class='nc-role'>" + esc(G.roleOf(m)) + "</span>") +
-        "<span class='nc-name'>" + wrapName(m.name) + "</span>" + (kana ? "<span class='nc-kana'>" + wrapName(kana) + "</span>" : "");
+        "<span class='nc-name'>" + wrapName(m.name) + "</span>" + (kana ? "<span class='nc-kana' style='--kw:" + (kana.replace(/ /g, "").length + 0.4 * (kana.split(" ").length - 1)).toFixed(1) + "'>" + wrapName(kana) + "</span>" : "");
     }
     return el;
   };
@@ -126,7 +127,7 @@
     G.timers = []; footKey = {}; resetScore();
   };
   G.startHalf = function (half) {
-    G.m.startHalf(half); G.active = true; G.paused = false; G.intro = INTRO_MS; G.timers = []; clearFx();
+    G.m.startHalf(half); G.active = true; G.paused = G.buzzer = false; G.intro = INTRO_MS; G.timers = []; clearFx();
     build(); bigText(half === 1 ? "ティップオフ！" : "後半スタート！", "start", { sub: half === 1 ? "同じ顔をそろえよう" : "顔と名前をそろえよう", ms: INTRO_MS + 250, top: 46 });
     Sound.play("whistle"); hud(); loop.start();
   };
@@ -180,7 +181,7 @@
       if (e.three || e.nice) Sound.play("ovation", 0.6);
       if (e.hc && G.m.phase === "peek") hcBar(e); else call(e);    // HC の作戦の間は、見えたカードをかくさないよう上段に出す
       if (e.crew) { Sound.play("great", 1.3); bigText("CHEER TIME!", "cheer", { sub: "次の3組の得点アップ！", ms: 1300, top: 13, size: 34 }); rain(30); }
-      if (e.buzzer) { Sound.play("amazing", 1.3); bigText("ブザービーター！", "strong", { sub: "+" + num(L.P.BUZZER), ms: 1700, top: 17, size: 42 }); rain(80); }
+      if (e.buzzer) { G.buzzer = true; Sound.play("amazing", 1.3); bigText("ブザービーター！", "strong", { sub: "+" + num(L.P.BUZZER), ms: 1700, top: 17, size: 42 }); rain(80); }
     },
     peek: function () { Sound.play("hccall", 1); },
     clear: function (e) {
@@ -192,10 +193,11 @@
     half: function (e) {
       G.active = false; hud();
       Sound.play(e.half === 1 ? "whistle" : "buzzer");
-      after(G.m.score.log.length && $("fx-layer").querySelector(".call") ? 500 : 0, function () {   // 最後の 1 組のコールを見せてから
+      var wait = G.buzzer ? BUZZER_MS : G.m.score.log.length && $("fx-layer").querySelector(".call") ? 500 : 0, end = END_MS + 300 + (G.buzzer ? BUZZER_MS - 500 : 0);
+      after(wait, function () {                                // 最後の 1 組のコール（ブザービーター）を見せてから
         bigText(e.half === 1 ? "ハーフタイム" : "タイムアップ", "end", { ms: END_MS + 300, top: 46, size: 46 });
       });
-      after(END_MS + 300, function () { loop.stop(); clearFx(); if (G.onHalfEnd) G.onHalfEnd(e.half); });
+      after(end, function () { loop.stop(); clearFx(); if (G.onHalfEnd) G.onHalfEnd(e.half); });
     }
   };
   function num(n) { return n.toLocaleString("en-US"); }

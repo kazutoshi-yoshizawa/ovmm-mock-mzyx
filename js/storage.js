@@ -33,6 +33,24 @@
     return base;
   }
 
+  function isObj(v) { return kind(v) === "object"; }
+  function isNum(v) { return typeof v === "number" && isFinite(v); }
+  /** 人やコートごとの中身は、形がちがうと画面が止まるので、読み込むときに直す */
+  function repair(d) {
+    Object.keys(d.courts).forEach(function (k) {
+      var c = d.courts[k]; if (!isObj(c)) return;
+      c.top = Array.isArray(c.top) ? c.top.filter(function (t) { return isObj(t) && isNum(t.score); }) : [];
+    });
+    Object.keys(d.cards).forEach(function (id) {
+      if (!isObj(d.cards[id])) d.cards[id] = { met: false, exp: 0 };
+      else if (!isNum(d.cards[id].exp)) d.cards[id].exp = 0;
+    });
+    Object.keys(d.triviaSeen).forEach(function (id) {
+      var n = d.triviaSeen[id]; if (!isNum(n) || n < 0 || Math.floor(n) !== n) d.triviaSeen[id] = 0;
+    });
+    return d;
+  }
+
   var Store = {
     data: null,
     load: function () {
@@ -41,6 +59,7 @@
         var raw = localStorage.getItem(KEY);
         if (raw) d = merge(d, JSON.parse(raw));
       } catch (e) { /* 壊れていたら初期値 */ }
+      repair(d);
       if (!d.settings.soundSet) d.settings.sound = true;
       Store.data = d;
       return d;

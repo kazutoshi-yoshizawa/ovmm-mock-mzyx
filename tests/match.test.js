@@ -97,10 +97,21 @@ t("ラストプレー：不一致なら終わり。めくらなければ 3 秒�
   var m = start(), p = m.lineup.players; run(m, 23900); m.tap(of(m, p[0])[0]); run(m, 100); m.tap(of(m, p[1])[0]); run(m, 250); eq(m.phase, "done"); eq(m.tap(of(m, p[2])[0]), false);
   m = start(); run(m, 23900); m.tap(0); run(m, 100); run(m, 2990); eq(m.phase, "last"); run(m, 10); eq(m.phase, "done");
 });
-t("時間切れのあとの HC・コートクリア：点は入るが、見せる・配り直しは無い", function () {
+t("時間切れのあとの HC：点は入るが、見せる時間は無い", function () {
   var m = start(), q = of(m, "s1"); run(m, 23900); m.tap(q[0]); run(m, 100); m.tap(q[1]); var ev = run(m, 250); eq([has(ev, "match").length, has(ev, "peek").length, m.phase], [1, 0, "done"]);
-  m = start(); m.lineup.players.concat(["s1"]).forEach(function (id) { match(m, id); if (m.phase === "peek") run(m, 1500); });
-  q = of(m, m.lineup.crew); m.time = 100; m.tap(q[0]); run(m, 100); m.tap(q[1]); ev = run(m, 250); eq([has(ev, "clear")[0].pts, has(ev, "deal").length, m.phase], [3000, 0, "done"]);
+});
+/** 最後の 1 組（SEIRENES）だけを残す */
+function lastPair() { var m = start(); m.lineup.players.concat(["s1"]).forEach(function (id) { match(m, id); if (m.phase === "peek") run(m, 1500); }); eq(m.left(), 2); return m; }
+/** 場が空で終わり、コートクリアが何も付いていない。得点は、その組の分（とブザービーター）だけ増える */
+function noClear(m, ev, before, buzzer) {
+  var e = has(ev, "match")[0]; eq([m.left(), m.phase, e.buzzer], [0, "done", buzzer]); eq([has(ev, "clear").length, has(ev, "deal").length, m.score.counts.clear, m.score.counts.buzzer], [0, 0, 0, buzzer ? 1 : 0]);
+  eq(e.pts, 2000 + 500 + (buzzer ? 1000 : 0), "1,000×2.0＋3 POINT（＋ブザービーター）"); eq(m.score.score, before + e.pts); eq(m.timeline[23], m.score.score);
+}
+t("時間切れのあとに場が空・ラストプレー：コートクリアにしない。ブザービーターは付く", function () {
+  var m = lastPair(), s = m.score.score, q = of(m, m.lineup.crew); m.cards[q[0]].seen = m.cards[q[1]].seen = false; m.time = 100; m.tap(q[0]); run(m, 100); eq(m.phase, "last"); m.tap(q[1]); noClear(m, run(m, 250), s, true);
+});
+t("時間切れのあとに場が空・表 2 枚の判定待ち：コートクリアにしない。ブザービーターも付かない", function () {
+  var m = lastPair(), s = m.score.score, q = of(m, m.lineup.crew); m.cards[q[0]].seen = m.cards[q[1]].seen = false; m.time = 300; m.tap(q[0]); run(m, 200); m.tap(q[1]); noClear(m, run(m, 100), s, false);
 });
 t("コートクリア：+3,000・配り直しの 1.0 秒は時計が止まる・連続ゴールは続く", function () {
   var m = start(), ev = clearAll(m); eq(has(ev, "clear")[0].pts, 3000); eq(m.phase, "deal"); eq(m.score.combo, 6); var at = m.time; eq(m.tap(0), false); run(m, 990); eq([m.phase, m.time], ["deal", at]); run(m, 10); eq([m.phase, m.time, m.left()], ["play", at, 12]);

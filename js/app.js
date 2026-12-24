@@ -51,9 +51,10 @@
     document.querySelectorAll(".sound-toggle-icon").forEach(function (b) { b.textContent = on ? "🔊" : "🔇"; });
     $("splash-note").textContent = on ? "音が出ます" : "音は出ません";
   }
+  var turned = false;           // 横向きの案内のために止めている
   /** BGM を鳴らす（入口の画面の間・画面を離れている間・一時停止中は鳴らさない） */
   function startBgm() {
-    if (entered && S.data.settings.sound && !document.hidden && $("modal-pause").hidden) Sound.startBgm();
+    if (entered && S.data.settings.sound && !document.hidden && !turned && $("modal-pause").hidden) Sound.startBgm();
   }
   function applySettings() {
     var st = S.data.settings;
@@ -442,13 +443,21 @@
   }
 
   /* ---------- 一時停止 ---------- */
+  /* 横向きの案内が出ている間（条件は style.css の .rotate-msg と同じ）は止め、縦に戻したら続きから */
+  var sideways = window.matchMedia("(orientation: landscape) and (max-height: 520px)");
+  function onTurn() {
+    if (sideways.matches) {
+      if (current === "game" && G.pause()) { turned = true; Sound.stopBgm(); }
+    } else if (turned) { turned = false; G.resume(); startBgm(); }
+  }
+  if (sideways.addEventListener) sideways.addEventListener("change", onTurn); else sideways.addListener(onTurn);
   function pauseGame() {
     if (current !== "game") return;
-    if (G.pause()) { $("modal-pause").hidden = false; Sound.stopBgm(); }
+    if (G.pause() || turned) { turned = false; $("modal-pause").hidden = false; Sound.stopBgm(); }
   }
   function resumeGame() {
     $("modal-pause").hidden = true; G.resume();
-    startBgm();
+    startBgm(); onTurn();
   }
 
   /* ---------- ボタン ---------- */
@@ -467,11 +476,11 @@
     },
     "tipoff-start": function () {
       Sound.newHalf();   // 試合中の曲を頭から
-      show("game"); G.startHalf(1);
+      show("game"); G.startHalf(1); onTurn();
     },
     "half-next": function () {
       if (current !== "halftime") return;
-      Sound.newHalf(); show("game"); G.startHalf(2);
+      Sound.newHalf(); show("game"); G.startHalf(2); onTurn();
     },
     "court": function (el) { S.data.court = el.getAttribute("data-court"); S.save(); Sound.play("tap"); renderCourts(); },
     "rec-court": function (el) { recCourt = el.getAttribute("data-court"); renderRecords(); },

@@ -132,14 +132,13 @@
     ev.t = "match"; ev.a = q.a; ev.b = q.b; ev.crew = crew; ev.hc = a.id === L.HC_ID; emit(m, ev);
     if (m.half === 2) m.done2[a.id] = true;
     var rest = API.left(m);
+    if (!go) return;                                           // 時間切れのあとは、場が空になってもコートクリアにしない。HC の作戦も無い
     if (!rest) {
-      emit(m, { t: "clear", pts: L.scoreClear(s), next: go });
-      if (go) {
-        m.phase = "deal"; m.hold = M.DEAL_MS;
-        deal(m, m.half === 1 ? L.refill1(m.pool, m.counts, m.used, m.lineup, m.court, m.rng) : L.refill2(m.half1, m.used2, m.done2, m.court, m.rng));
-        emit(m, { t: "deal", ids: everyone(m.lineup) });
-      }
-    } else if (ev.hc && go) {
+      emit(m, { t: "clear", pts: L.scoreClear(s) });
+      m.phase = "deal"; m.hold = M.DEAL_MS;
+      deal(m, m.half === 1 ? L.refill1(m.pool, m.counts, m.used, m.lineup, m.court, m.rng) : L.refill2(m.half1, m.used2, m.done2, m.court, m.rng));
+      emit(m, { t: "deal", ids: everyone(m.lineup) });
+    } else if (ev.hc) {
       m.phase = "peek"; m.hold = M.PEEK_MS;
       m.cards.forEach(function (c) { if (!c.gone) c.seen = true; });
       emit(m, { t: "peek" });

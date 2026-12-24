@@ -918,8 +918,8 @@ body.reduce .combo-pop.show { animation: none; opacity: 1; }
 /* 一時停止の間は、場のカードをぼかす（見せている最中に止めて覚えられないように） */
 body.paused .field { filter: blur(16px); }
 .combo-pop.show { animation: comboIn 1.6s ease-out forwards; }
-@keyframes comboIn { 0% { opacity: 0; transform: translateY(8px) scale(.8); } 15% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
-/* ---------- コンボの段階の演出（2026-12-24）：2 連続＝光／3〜4＝炎／5 連続から＝虹。姉妹作と同じ並び ----------
+@keyframes comboIn { 0% { opacity: 0; transform: scale(.8); } 6% { opacity: 1; } 15% { transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
+/* ---------- コンボの段階の演出（2026-12-24）：2〜3 連続＝光／4〜6＝炎／7 連続から＝虹。姉妹作と同じ並び ----------
    点滅は作らない：炎は形がゆっくりゆらぐだけ、虹は色がゆっくり流れるだけ（3 秒で 1 周）、広がる輪は 1 回きり */
 .call-card { position: relative; }
 .call.st2 .call-card { box-shadow: 0 8px 24px rgba(0,0,0,.6), 0 0 26px rgba(255,154,60,.75); }
@@ -933,12 +933,8 @@ body.paused .field { filter: blur(16px); }
 @keyframes hueFlow { to { filter: hue-rotate(360deg); } }
 @keyframes hueFlowBlur { from { filter: blur(14px) hue-rotate(0deg); } to { filter: blur(14px) hue-rotate(360deg); } }
 .call { isolation: isolate; }
-/* 炎：下から立ちのぼる舌。高さと傾きがゆっくりゆらぐ */
-.flames { position: absolute; z-index: -1; left: -7%; right: -7%; bottom: 14%; height: 130%; pointer-events: none; filter: blur(1.2px); }
-.flames i { position: absolute; bottom: 0; width: 24%; border-radius: 50% 50% 50% 50% / 72% 72% 28% 28%; transform-origin: 50% 100%;
-  background: radial-gradient(ellipse at 50% 100%, #FFF1B0 0, #FFC23B 22%, #FF7A1A 48%, #FF3D12 70%, rgba(255,61,18,0) 78%);
-  animation: flameSway .9s ease-in-out infinite alternate; }
-@keyframes flameSway { from { transform: scaleY(.86) skewX(-5deg); } to { transform: scaleY(1.1) skewX(5deg); } }
+/* 炎はキャンバス（#fire-cv）に描く。コールのカードの後ろ・演出の層の下 */
+.fire-cv { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
 /* そろった 2 枚の場所から 1 回だけ広がる */
 .burst { position: absolute; z-index: 1; pointer-events: none; }
 .burst b { position: absolute; left: 50%; top: 50%; width: 150%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%) scale(.3); animation: ringOut .65s ease-out forwards; }
@@ -946,8 +942,6 @@ body.paused .field { filter: blur(16px); }
 .burst.st4 b { background: conic-gradient(#FF453A, #FF9F2E, #F4F06A, #3DDC6A, #38A8FF, #B56BFF, #FF453A);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px)); mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px)); }
 @keyframes ringOut { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.25); } }
-.burst.st3 .flames { left: -10%; right: -10%; bottom: 0; height: 125%; animation: burnUp .85s ease-out forwards; transform-origin: 50% 100%; }
-@keyframes burnUp { 0% { opacity: 0; transform: scaleY(.3); } 25% { opacity: 1; transform: scaleY(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: scaleY(1.15); } }
 /* 中央へ飛ぶ 2 枚 */
 .fly.st2 { filter: drop-shadow(0 0 8px rgba(255,154,60,.9)); }
 .fly.st3 { filter: drop-shadow(0 0 10px rgba(255,80,20,1)) drop-shadow(0 -6px 10px rgba(255,170,40,.8)); }
@@ -960,7 +954,7 @@ body.paused .field { filter: blur(16px); }
 .combo-pop.st4 { border-color: #B56BFF; box-shadow: 0 0 12px rgba(56,168,255,.7), 0 0 18px rgba(255,69,58,.5); }
 .combo-pop.st4 b { background: linear-gradient(90deg, #FF6B5E, #FFC23B, #5BE07F, #5DB8FF, #C58BFF); -webkit-background-clip: text; background-clip: text; color: transparent; }
 /* 動きを減らす：ゆらぎ・流れる色・広がる輪は出さない（色と光だけ残す） */
-body.reduce .flames, body.reduce .burst { display: none; }
+body.reduce .burst, body.reduce .fire-cv { display: none; }
 body.reduce .call.st4 .call-card::before, body.reduce .call.st4 .call-card::after, body.reduce .call.st4 .call-pts { animation: none !important; }
 /* ハーフタイムの SCORE：スクロールしても上に残す（+1,000 が飛んでいく先が、低い画面でも見えるように） */
 #scr-halftime .half-score { position: sticky; top: 0; z-index: 4; box-shadow: 0 0 0 6px var(--bg); }

@@ -166,6 +166,7 @@
     if (sh !== G.shown) { G.shown = sh; Sound.play("flip"); sync(); }   // 全部のカードを表に／裏に
     if (G.active && G.intro <= 0) handle(G.m.update(play));
     hud(dt);
+    Fire.step(dt);
   }
   function tap(i) {
     if (!G.active || G.paused) return;
@@ -189,6 +190,7 @@
       if (e.three || e.nice) Sound.play("ovation", 0.6);
       comboPop(e.combo > 1 && !e.help ? e.combo : 0);
       var st = e.help ? 0 : stageOf(e.combo);
+      Fire.clear();                                            // 前の組の炎は残さない
       cellBurst(e, st);
       if (st > stageOf(e.combo - 1)) Sound.play("streakup", st);                       // 段階が上がった合図（光 → 炎 → 虹）
       if (st === 4 && window.FX && !G.reduce) FX.rain(36, { spread: 400, life: 1700, fill: 0.3, colors: RAINBOW });
@@ -217,10 +219,92 @@
     }
   };
   /** 連続でそろえたときのコンボ表示（2 連続から。姉妹作と同じ、ふわっと出て消える札） */
-  /** コンボの段階：0 なし／2 光（2 連続）／3 炎（3〜4 連続）／4 虹（5 連続から）。姉妹作と同じ並び */
-  function stageOf(c) { return c >= 5 ? 4 : c >= 3 ? 3 : c >= 2 ? 2 : 0; }
+  /** コンボの段階：0 なし／2 光（2〜3 連続）／3 炎（4〜6 連続）／4 虹（7 連続から。場を全部そろえて、配り直しでも続けたとき） */
+  function stageOf(c) { return c >= 7 ? 4 : c >= 4 ? 3 : c >= 2 ? 2 : 0; }
   var RAINBOW = ["#FF453A", "#FF9F2E", "#F4F06A", "#3DDC6A", "#38A8FF", "#B56BFF"], FIRE = ["#FF6A1A", "#FF3D12", "#FFB38A", "#FF8A3C"];
-  function flamesHtml(n) { var h = ""; for (var i = 0; i < n; i++) h += "<i style='left:" + (i / n * 100 - 4).toFixed(1) + "%;height:" + (62 + (i * 37) % 38) + "%;animation-delay:-" + ((i * 0.23) % 0.9).toFixed(2) + "s'></i>"; return "<div class='flames' aria-hidden='true'>" + h + "</div>"; }
+  /* ---------- 炎（キャンバスに描く。パズルの炎と同じ考え方：色のちがう炎の舌を重ね、形だけがゆっくりゆらぐ。点滅はしない） ---------- */
+  var Fire = (function () {
+    var list = [], sparks = [], cv, g, W = 0, H = 0, clock = 0;
+    // 舌の並び：[横の位置（-0.5〜0.5）, 高さの割合, 太さの割合]。外側は低く、内側が高い。左右をずらして炎らしい形に
+    var TONGUES = [[-0.47, 0.34, 0.8], [-0.38, 0.58, 0.9], [-0.29, 0.74, 0.95], [-0.2, 0.62, 0.85], [-0.11, 0.9, 1], [-0.02, 0.76, 0.9], [0.07, 1, 1.05], [0.16, 0.8, 0.9], [0.25, 0.68, 0.95], [0.34, 0.84, 0.9], [0.42, 0.5, 0.85], [0.48, 0.3, 0.75]];
+    // 外から内へ：深い赤 → 朱 → オレンジ → 黄 → 白に近い芯
+    var LAYERS = [["rgba(140,10,0,.5)", 1, 1.1, 22], ["rgba(225,40,5,.62)", 0.88, 1, 14], ["rgba(255,105,8,.7)", 0.7, 0.88, 8], ["rgba(255,175,40,.7)", 0.5, 0.74, 0], ["rgba(255,236,170,.6)", 0.3, 0.56, 0]];   // [色, 高さ, 横の広がり, まわりの光]
+    function fit() {
+      cv = $("fire-cv"); if (!cv) return false;
+      var w = cv.clientWidth, h = cv.clientHeight, d = Math.min(2, window.devicePixelRatio || 1);
+      if (!w || !h) return false;
+      if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+      g = cv.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); W = w; H = h; return true;
+    }
+    /** x：中心、y：炎の根元、w：幅、h：高さ、life：ms。wide：横に長い炎（コールの後ろ）は舌をくり返し並べる */
+    function add(x, y, w, h, life, o) {
+      o = o || {};
+      list.push({ x: x, y: y, w: w, h: h, t: -(o.delay || 0), life: life, seed: Math.random() * 20, rep: Math.max(1, Math.round(w / (h * 0.55))), sparks: o.sparks == null ? 1 : o.sparks, acc: 0 });
+    }
+    function tongue(x, y, r, hh, lean) {
+      var tx = x + lean, ty = y - hh;
+      g.moveTo(x - r, y);
+      g.bezierCurveTo(x - r * 1.25, y - hh * 0.42, tx - r * 0.55, y - hh * 0.62, tx, ty);
+      g.bezierCurveTo(tx + r * 0.2, y - hh * 0.7, x + r * 1.3, y - hh * 0.38, x + r, y);
+      g.arc(x, y, r, 0, Math.PI);
+      g.closePath();
+    }
+    function drawOne(f, s) {
+      var k = f.t / f.life, rise = 1 - Math.pow(1 - Math.min(1, k / 0.22), 3), out = k < 0.62 ? 1 : Math.max(0, 1 - (k - 0.62) / 0.38);
+      var hNow = f.h * rise * (0.85 + 0.15 * out), unit = f.w / f.rep;
+      LAYERS.forEach(function (lay, li) {
+        g.globalAlpha = out; g.fillStyle = lay[0]; g.shadowColor = "rgba(255,70,0,.9)"; g.shadowBlur = lay[3]; g.beginPath();
+        for (var r0 = 0; r0 < f.rep; r0++) {
+          var cx = f.x - f.w / 2 + unit * (r0 + 0.5);
+          TONGUES.forEach(function (tg, j) {
+            var ph = f.seed + r0 * 2.7 + j * 1.9;
+            var wob = 1 + 0.16 * Math.sin(s * 5.2 + ph) + 0.08 * Math.sin(s * 8.1 + ph * 1.7);     // 高さのゆらぎ（ゆっくり）
+            var lean = Math.sin(s * 3.6 + ph * 0.8) * unit * 0.07 + tg[0] * unit * 0.1 * li * 0.3; // 先がゆれる
+            var edge = f.rep > 1 ? 0.75 + 0.25 * Math.sin(Math.PI * (r0 + 0.5 + tg[0]) / f.rep) : 1; // 横長の炎は、両端を少し低く
+            tongue(cx + tg[0] * unit * lay[2], f.y, unit * 0.075 * tg[2] * lay[2], hNow * tg[1] * lay[1] * wob * edge, lean);
+          });
+        }
+        g.fill();
+      });
+      g.shadowBlur = 0;
+      // 根元をぼかして消す（まっすぐな切り口を見せない）
+      var fade = Math.max(10, f.h * 0.1), er = g.createLinearGradient(0, f.y - fade, 0, f.y + 2);
+      er.addColorStop(0, "rgba(0,0,0,0)"); er.addColorStop(1, "rgba(0,0,0,1)");
+      g.globalCompositeOperation = "destination-out"; g.globalAlpha = 1; g.fillStyle = er;
+      g.fillRect(f.x - f.w * 0.75, f.y - fade, f.w * 1.5, fade + 40);
+      g.globalCompositeOperation = "lighter";
+    }
+    function step(dt) {
+      if (!list.length && !sparks.length) { if (g && cv) { g.clearRect(0, 0, W, H); g = null; } return; }
+      if (!fit()) return;
+      clock += dt; var s = clock / 1000;
+      g.clearRect(0, 0, W, H);
+      g.globalCompositeOperation = "lighter";                    // 重なった所ほど明るく、芯が白っぽくなる
+      list.forEach(function (f) {
+        f.t += dt; if (f.t < 0) return;
+        drawOne(f, s);
+        // 火の粉：根元から、ゆらぎながらのぼる
+        f.acc += dt * 0.03 * f.sparks * (f.t < f.life * 0.7 ? 1 : 0) * Math.max(1, f.rep * 0.6);
+        while (f.acc >= 1 && sparks.length < 90) {
+          f.acc--;
+          sparks.push({ x: f.x + (Math.random() - 0.5) * f.w * 0.9, y: f.y - Math.random() * f.h * 0.5, vx: (Math.random() - 0.5) * 0.03, vy: -(0.07 + Math.random() * 0.11), r: 1 + Math.random() * 1.8, t: 0, life: 500 + Math.random() * 500, ph: Math.random() * 6, c: ["255,220,120", "255,150,40", "255,90,20"][Math.floor(Math.random() * 3)] });
+        }
+      });
+      list = list.filter(function (f) { return f.t < f.life; });
+      sparks.forEach(function (p) {
+        p.t += dt; p.x += (p.vx + Math.sin(p.t / 140 + p.ph) * 0.02) * dt; p.y += p.vy * dt;
+        var a = Math.max(0, 1 - p.t / p.life);
+        g.globalAlpha = 1; g.fillStyle = "rgba(" + p.c + "," + (a * 0.9).toFixed(3) + ")";
+        g.beginPath(); g.arc(p.x, p.y, p.r * (0.6 + 0.4 * a), 0, Math.PI * 2); g.fill();
+        g.fillStyle = "rgba(" + p.c + "," + (a * 0.22).toFixed(3) + ")";
+        g.beginPath(); g.arc(p.x, p.y, p.r * 3, 0, Math.PI * 2); g.fill();
+      });
+      sparks = sparks.filter(function (p) { return p.t < p.life; });
+      g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+    }
+    function clear() { list = []; sparks = []; if (fit()) g.clearRect(0, 0, W, H); }
+    return { add: add, step: step, clear: clear };
+  })();
   /** そろった 2 枚の場所から：光の輪（2）／炎の柱（3）／虹の輪（4）が 1 回だけ広がる。点滅はしない */
   function cellBurst(e, st) {
     if (G.reduce || st < 2) return;
@@ -229,8 +313,9 @@
       var q = G.cells[i]; if (!q) return;
       var r = q.btn.getBoundingClientRect(), el = document.createElement("div");
       el.className = "burst st" + st; el.style.cssText = "left:" + (r.left - b.left) + "px;top:" + (r.top - b.top) + "px;width:" + r.width + "px;height:" + r.height + "px;";
-      el.innerHTML = st === 3 ? flamesHtml(5) : "<b></b>";
-      layer.appendChild(el); after(st === 3 ? 900 : 700, function () { el.remove(); });
+      if (st === 3) { Fire.add(r.left - b.left + r.width / 2, r.top - b.top + r.height * 0.96, r.width * 1.15, r.height * 1.55, 900); return; }   // そろった場所から炎の柱
+      el.innerHTML = "<b></b>";
+      layer.appendChild(el); after(700, function () { el.remove(); });
     });
   }
   var comboTimer = 0;
@@ -246,12 +331,12 @@
   }
   function num(n) { return n.toLocaleString("en-US"); }
   function rain(n) { if (window.FX && !G.reduce) FX.rain(n, { spread: 500, life: 1900, fill: 0.3 }); }
-  function clearFx() { $("fx-layer").innerHTML = ""; $("hc-bar").classList.remove("on"); comboPop(0); countKey = -1; showCount(0); }
+  function clearFx() { $("fx-layer").innerHTML = ""; $("hc-bar").classList.remove("on"); Fire.clear(); comboPop(0); countKey = -1; showCount(0); }
   function bonusTags(e) {
     var h = "";
     if (e.three) h += "<span>3 POINT! +" + L.P.THREE + "</span>";
     if (e.nice) h += "<span>ナイスメモリー +" + L.P.NICE + "</span>";
-    if (e.combo > 1 && !e.help) h += "<span class='tag-combo'>" + (e.combo >= 5 ? "🌈 " : e.combo >= 3 ? "🔥 " : "") + e.combo + " コンボ</span>";
+    if (e.combo > 1 && !e.help) h += "<span class='tag-combo'>" + (stageOf(e.combo) === 4 ? "🌈 " : stageOf(e.combo) === 3 ? "🔥 " : "") + e.combo + " コンボ</span>";
     return h && "<div class='call-tags'>" + h + "</div>";
   }
   /** そろった 2 枚が中央に寄り、写真と名前が 1 枚になって大きくコール */
@@ -261,7 +346,6 @@
     var st = e.help ? 0 : stageOf(e.combo);
     if (!G.reduce) [e.a, e.b].forEach(function (i, k) { fly(G.cells[i], layer, k, st); });
     var el = document.createElement("div"); el.className = "call " + kindOf(who) + (st ? " st" + st : "");
-    if (st === 3) el.insertAdjacentHTML("beforeend", flamesHtml(7));
     var card = document.createElement("div"); card.className = "call-card";
     card.appendChild(Faces.avatar(who, "var(--av)"));
     var kana = G.kanaOf(who), role = G.roleOf(who);
@@ -269,6 +353,10 @@
     el.appendChild(card);
     el.insertAdjacentHTML("beforeend", "<div class='call-pts'>+" + num(e.pts) + "</div>" + bonusTags(e));
     layer.appendChild(el);
+    if (st === 3 && !G.reduce) {                               // コールのカードの後ろから、カードより高く燃え上がる炎
+      var cw = card.offsetWidth, chh = card.offsetHeight, top = layer.clientHeight * 0.46 - el.offsetHeight / 2;
+      Fire.add(layer.clientWidth / 2, top + chh * 0.99, cw * 1.22, chh * 1.6, CALL_MS + 100, { delay: 300, sparks: 1.6 });   // カードが出きってから（出かけの半透明のカードごしに見えないように）
+    }
     after(CALL_MS, function () { el.remove(); });
   }
   function fly(q, layer, k, st) {

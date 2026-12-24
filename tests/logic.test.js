@@ -29,7 +29,7 @@ t("判定：同じ人の 2 枚がそろう（前半も後半も同じ）", funct
 t("連続ゴール：1.0 → 1.2 → … → 上限 2.0、不一致で数え直し", function () {
   var s = L.newScore(), m = [];
   for (var i = 0; i < 8; i++) m.push(pair(s, "p1").mult);
-  eq(m, [1, 1.2, 1.4, 1.6, 1.8, 2, 2, 2]); eq(s.score, 1000 + 1200 + 1400 + 1600 + 1800 + 6000); eq(s.counts.maxCombo, 8);
+  eq(m, [1, 1.2, 1.4, 1.6, 1.8, 2, 2, 2]); eq(s.score, 1000 + 1200 + 1400 + 1600 + 1800 + 6000 + 2 * 500);   // 3・6 組目に 3 POINT eq(s.counts.maxCombo, 8);
   L.missPair(s); eq(s.combo, 0); eq(pair(s, "p1").pts, 1000);
 });
 t("後半も 1,000 点。ハーフが変わると連続ゴールは 0 から", function () {
@@ -46,10 +46,15 @@ t("CHEER TIME：重ねても残りは 3・ハーフをまたいで続く・不�
   eq(pair(s, "c2").mult, 1.4 + 1); eq(s.cheer, 3);
   L.missPair(s); eq(s.cheer, 3); L.nextHalf(s); eq(s.cheer, 3); eq(pair(s, "p1").pts, 2000); eq(s.cheer, 2);
 });
+t("3 POINT：連続ゴールが 3・6・9 組目になった組に +500。まちがえると数え直し", function () {
+  var s = L.newScore(), th = []; for (var i = 0; i < 7; i++) th.push(pair(s, "p1").three);
+  eq(th, [false, false, true, false, false, true, false]); eq(s.counts.three, 2);
+  L.missPair(s); eq([pair(s, "p1").three, pair(s, "p1").three, pair(s, "p1").three], [false, false, true]);
+});
 t("3 POINT・ナイスメモリー・ブザービーター・コートクリアは倍率なし", function () {
-  [[{ three: true }, 500], [{ nice: true }, 300], [{ buzzer: true }, 1000], [{ three: true, buzzer: true }, 1500]].forEach(function (c) {
-    var s = L.newScore(); pair(s, CREW); pair(s, "p1"); var e = pair(s, "p2", c[0]);   // 3 組目・CHEER 中：×2.4
-    eq([e.mult, e.base, e.pts], [2.4, 2400, 2400 + c[1]]);
+  [[{}, 500], [{ nice: true }, 800], [{ buzzer: true }, 1500], [{ nice: true, buzzer: true }, 1800]].forEach(function (c) {
+    var s = L.newScore(); pair(s, CREW); pair(s, "p1"); var e = pair(s, "p2", c[0]);   // 3 組目（3 POINT）・CHEER 中：×2.4
+    eq([e.mult, e.base, e.pts, e.three], [2.4, 2400, 2400 + c[1], true]);
   });
   var s = L.newScore(); pair(s, CREW); pair(s, "p1"); var before = s.score; eq(L.scoreClear(s), 3000); eq(s.score - before, 3000); eq(s.combo, 2, "コートクリアでは連続ゴールが続く");
 });

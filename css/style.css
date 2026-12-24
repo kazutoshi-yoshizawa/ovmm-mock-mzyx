@@ -911,8 +911,54 @@ body.reduce .quiz-burst { animation: none; opacity: 1; }
 .court-pick[hidden] { display: none; }
 /* ---------- コンボ表示（2026-12-24・パズルと同じ札。下段の右上にふわっと出て消える） ---------- */
 .game-foot { position: relative; }
-.combo-pop { position: absolute; z-index: 6; right: 12px; bottom: calc(100% + 6px); font-weight: 900; font-size: 16px; color: #fff; background: var(--bg); border: 2px solid var(--orange); border-radius: 999px; padding: 2px 12px; opacity: 0; pointer-events: none; white-space: nowrap; }
-.combo-pop b { font-size: 22px; color: var(--orange-l); }
-.combo-pop small { color: var(--orange-l); font-size: 14px; }
+.combo-pop { position: absolute; z-index: 6; left: 96px; bottom: 1px; font-weight: 900; font-size: 14px; line-height: 28px; color: #fff; background: var(--bg); border: 2px solid var(--orange); border-radius: 999px; padding: 0 11px; opacity: 0; pointer-events: none; white-space: nowrap; }
+.combo-pop b { font-size: 20px; color: var(--orange-l); }
+.combo-pop small { color: var(--orange-l); font-size: 13px; }
+body.reduce .combo-pop.show { animation: none; opacity: 1; }
+/* 一時停止の間は、場のカードをぼかす（見せている最中に止めて覚えられないように） */
+body.paused .field { filter: blur(16px); }
 .combo-pop.show { animation: comboIn 1.6s ease-out forwards; }
 @keyframes comboIn { 0% { opacity: 0; transform: translateY(8px) scale(.8); } 15% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
+/* ---------- コンボの段階の演出（2026-12-24）：2 連続＝光／3〜4＝炎／5 連続から＝虹。姉妹作と同じ並び ----------
+   点滅は作らない：炎は形がゆっくりゆらぐだけ、虹は色がゆっくり流れるだけ（3 秒で 1 周）、広がる輪は 1 回きり */
+.call-card { position: relative; }
+.call.st2 .call-card { box-shadow: 0 8px 24px rgba(0,0,0,.6), 0 0 26px rgba(255,154,60,.75); }
+.call.st3 .call-card { border-color: #FF5A1F; box-shadow: 0 8px 24px rgba(0,0,0,.6), 0 0 34px rgba(255,80,20,.9), inset 0 -18px 28px -12px rgba(255,90,20,.55); }
+.call.st3 .call-pts, .call.st3 .call-text strong { color: #FFB13B; text-shadow: 0 0 14px rgba(255,80,20,.9); }
+.call.st4 .call-card { border-color: transparent; background-clip: padding-box; box-shadow: 0 8px 24px rgba(0,0,0,.6); }
+.call.st4 .call-card::before, .call.st4 .call-card::after { content: ""; position: absolute; z-index: -1; inset: -4px; border-radius: 19px;
+  background: conic-gradient(#FF453A, #FF9F2E, #F4F06A, #3DDC6A, #38A8FF, #B56BFF, #FF453A); animation: hueFlow 3s linear infinite; }
+.call.st4 .call-card::after { z-index: -2; inset: -12px; border-radius: 26px; filter: blur(14px); opacity: .85; animation-name: hueFlowBlur; }
+.call.st4 .call-pts { color: #FF6B6B; animation: hueFlow 3s linear infinite; }
+@keyframes hueFlow { to { filter: hue-rotate(360deg); } }
+@keyframes hueFlowBlur { from { filter: blur(14px) hue-rotate(0deg); } to { filter: blur(14px) hue-rotate(360deg); } }
+.call { isolation: isolate; }
+/* 炎：下から立ちのぼる舌。高さと傾きがゆっくりゆらぐ */
+.flames { position: absolute; z-index: -1; left: -7%; right: -7%; bottom: 14%; height: 130%; pointer-events: none; filter: blur(1.2px); }
+.flames i { position: absolute; bottom: 0; width: 24%; border-radius: 50% 50% 50% 50% / 72% 72% 28% 28%; transform-origin: 50% 100%;
+  background: radial-gradient(ellipse at 50% 100%, #FFF1B0 0, #FFC23B 22%, #FF7A1A 48%, #FF3D12 70%, rgba(255,61,18,0) 78%);
+  animation: flameSway .9s ease-in-out infinite alternate; }
+@keyframes flameSway { from { transform: scaleY(.86) skewX(-5deg); } to { transform: scaleY(1.1) skewX(5deg); } }
+/* そろった 2 枚の場所から 1 回だけ広がる */
+.burst { position: absolute; z-index: 1; pointer-events: none; }
+.burst b { position: absolute; left: 50%; top: 50%; width: 150%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%) scale(.3); animation: ringOut .65s ease-out forwards; }
+.burst.st2 b { border: 4px solid var(--orange-l); box-shadow: 0 0 18px rgba(255,154,60,.8); }
+.burst.st4 b { background: conic-gradient(#FF453A, #FF9F2E, #F4F06A, #3DDC6A, #38A8FF, #B56BFF, #FF453A);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px)); mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px)); }
+@keyframes ringOut { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.25); } }
+.burst.st3 .flames { left: -10%; right: -10%; bottom: 0; height: 125%; animation: burnUp .85s ease-out forwards; transform-origin: 50% 100%; }
+@keyframes burnUp { 0% { opacity: 0; transform: scaleY(.3); } 25% { opacity: 1; transform: scaleY(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: scaleY(1.15); } }
+/* 中央へ飛ぶ 2 枚 */
+.fly.st2 { filter: drop-shadow(0 0 8px rgba(255,154,60,.9)); }
+.fly.st3 { filter: drop-shadow(0 0 10px rgba(255,80,20,1)) drop-shadow(0 -6px 10px rgba(255,170,40,.8)); }
+.fly.st4 { filter: drop-shadow(0 0 8px #38A8FF) drop-shadow(0 0 12px #FF453A) drop-shadow(0 0 16px #F4F06A); }
+/* 札 */
+.call-tags .tag-combo { background: #2A2A2E; box-shadow: inset 0 0 0 1.5px var(--orange); }
+.call.st3 .tag-combo { background: linear-gradient(#FF8A1F, #E0360C); box-shadow: none; }
+.call.st4 .tag-combo { background: linear-gradient(90deg, #E0362C, #D9831F, #2FA653, #2B86D9, #8D4FD9); box-shadow: none; }
+.combo-pop.st3 { border-color: #FF4A16; box-shadow: 0 0 12px rgba(255,80,20,.8); } .combo-pop.st3 b, .combo-pop.st3 small { color: #FFB13B; }
+.combo-pop.st4 { border-color: #B56BFF; box-shadow: 0 0 12px rgba(56,168,255,.7), 0 0 18px rgba(255,69,58,.5); }
+.combo-pop.st4 b { background: linear-gradient(90deg, #FF6B5E, #FFC23B, #5BE07F, #5DB8FF, #C58BFF); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* 動きを減らす：ゆらぎ・流れる色・広がる輪は出さない（色と光だけ残す） */
+body.reduce .flames, body.reduce .burst { display: none; }
+body.reduce .call.st4 .call-card::before, body.reduce .call.st4 .call-card::after, body.reduce .call.st4 .call-pts { animation: none !important; }

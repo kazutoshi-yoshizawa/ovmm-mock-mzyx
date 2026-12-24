@@ -10,7 +10,7 @@
   M.BACK_MS = 700;       // ちがったとき、裏に戻るまで
   M.BACK_SLOW_MS = 1500; // 設定「ゆっくり」
   M.PEEK_MS = 2000;      // HC の作戦：残りのカードを全部表にして見せる時間（時計は止まる）
-  M.DEAL_MS = 1000;      // コートクリアの配り直し（時計は止まる）
+  M.DEAL_MS = 2500;      // コートクリアの配り直し：新しいカードを表にして見せる（合図の文字が消えてから約 2 秒。時計は止まる）
   M.LAST_MS = 3000;      // ラストプレー
 
   /** o：{ court（コートの id）, pool：{ players, crew }, counts：出た回数, lineup：最初の場（省けば選ぶ）, slow, seed／rng } */
@@ -103,9 +103,9 @@
     var c = m.cards[i], first = !m.turn;
     if (first) {
       var p = L.partner(m.cards, i), known = m.cards[p].seen, help = c.flips >= L.P.HELP_FLIPS;
-      m.turn = { a: i, b: -1, help: help, known: known, nice: known && !m.missed[c.id], three: !c.seen };
+      m.turn = { a: i, b: -1, help: help, known: known, nice: known && !m.missed[c.id] };
     } else {
-      m.turn.b = i; m.turn.three = m.turn.three && !c.seen;
+      m.turn.b = i;
       m.judge = { left: M.FLIP_MS };
     }
     c.up = true; c.seen = true; c.flips++;
@@ -131,7 +131,7 @@
       return;
     }
     a.up = b.up = false; a.gone = b.gone = true;
-    var crew = a.id === m.lineup.crew, ev = L.scorePair(s, { id: a.id, crew: crew, flips: a.flips + b.flips, three: q.three, nice: q.nice, buzzer: last, help: q.help });
+    var crew = a.id === m.lineup.crew, ev = L.scorePair(s, { id: a.id, crew: crew, flips: a.flips + b.flips, nice: q.nice, buzzer: last, help: q.help });
     ev.t = "match"; ev.a = q.a; ev.b = q.b; ev.crew = crew; ev.hc = a.id === L.HC_ID; emit(m, ev);
     var rest = API.left(m);
     if (!go) return;                                           // 時間切れのあとは、場が空になってもコートクリアにしない。HC の作戦も無い

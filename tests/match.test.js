@@ -33,9 +33,10 @@ t("表のカード・消えたカード・範囲外のタップは無視", funct
   var m = start(), q = of(m, m.lineup.players[0]); m.tap(q[0]); eq([m.tap(q[0]), m.tap(99), m.tap(-1)], [false, false, false]); m.tap(q[1]); run(m, 250); eq([m.tap(q[0]), m.tap(q[1])], [false, false]);
   eq(m.score.flips[m.lineup.players[0]], 2);
 });
-t("3 POINT：2 枚とも初めてめくったとき。1 枚でも見ていれば付かない", function () {
-  var m = start(), p = m.lineup.players; eq(has(match(m, p[0]), "match")[0].three, true);
-  miss(m, of(m, p[1])[0], of(m, p[2])[0]); var e = has(match(m, p[1]), "match")[0]; eq(e.three, false);
+t("3 POINT：3 組続けてそろえた組に付く。初めてめくった 2 枚でも、1・2 組目には付かない", function () {
+  var m = start(), p = m.lineup.players, th = [0, 1, 2].map(function (i) { return has(match(m, p[i]), "match")[0]; });
+  eq(th.map(function (e) { return e.three; }), [false, false, true]); eq(th[2].pts, 1400 + 500);
+  miss(m, of(m, p[3])[0], of(m, m.lineup.crew)[0]); eq(has(match(m, p[3]), "match")[0].three, false);
 });
 t("ナイスメモリー：相手を見たことがあり、そのターンでそろえた", function () {
   var m = start(), p = m.lineup.players, a = of(m, p[0]), b = of(m, p[1]); miss(m, a[0], b[0]);
@@ -64,11 +65,11 @@ t("お助けは出ない：何度めくったカードを 1 枚目にめくっ�
   var e = has(run(m, 250), "match")[0]; eq([e.help, m.score.counts.help, m.score.expGain.m1], [false, 0, undefined]); eq(m.score.combo, 1);
 });
 t("HC の作戦は 2 秒", function () { eq(M.PEEK_MS, 2000); });
-t("後半：前半と同じ顔合わせ。同じ人の 2 枚がそろい、1,000 点（＋3 POINT）", function () {
+t("後半：前半と同じ顔合わせ。同じ人の 2 枚がそろい、1,000 点", function () {
   var m = toHalf2(start()), p = m.lineup.players;
   eq(m.cards.length, 12); p.concat([m.lineup.crew, m.lineup.hc]).forEach(function (id) { eq(of(m, id).length, 2, "1 人 2 枚"); });
   var ev = miss(m, of(m, p[0])[0], of(m, p[1])[0]); eq(Object.keys(has(ev, "miss")[0]).sort(), ["a", "b", "t"]);
-  eq(has(match(m, p[2]), "match")[0].pts, 1500);
+  eq(has(match(m, p[2]), "match")[0].pts, 1000);
 });
 t("時計：24 秒で終わる（刻み方を変えても同じ）", function () {
   [1, 7, 16.7, 333, 5000, 60000].forEach(function (dt) {
@@ -78,13 +79,13 @@ t("時計：24 秒で終わる（刻み方を変えても同じ）", function ()
 t("時間切れ・表 0 枚：すぐ終わり", function () { var m = start(), ev = run(m, 24000); eq([has(ev, "last").length, has(ev, "half").length, m.phase], [0, 1, "done"]); });
 t("時間切れ・表 2 枚（判定待ち）：判定して終わり。ブザービーターではない", function () {
   var m = start(), q = of(m, m.lineup.players[0]); run(m, 23700); m.tap(q[0]); run(m, 200); m.tap(q[1]); var ev = run(m, 100), e = has(ev, "match")[0];
-  eq([e.buzzer, e.pts, has(ev, "last").length, m.phase], [false, 1500, 0, "done"]);
+  eq([e.buzzer, e.pts, has(ev, "last").length, m.phase], [false, 1000, 0, "done"]);
   m = start(); var p = m.lineup.players; run(m, 23900); m.tap(of(m, p[0])[0]); m.tap(of(m, p[1])[0]); ev = run(m, 100); eq([has(ev, "miss").length, m.phase, m.score.score], [1, "done", 0]);
 });
 t("時間切れ・不一致を見せている途中（判定ずみ）：すぐ終わり", function () { var m = start(), p = m.lineup.players; run(m, 23600); two(m, of(m, p[0])[0], of(m, p[1])[0]); eq(m.phase, "done"); });
 t("時間切れ・表 1 枚：ラストプレー。そろえばブザービーター +1,000", function () {
   var m = start(), q = of(m, m.lineup.players[0]); run(m, 23900); m.tap(q[0]); eq(has(run(m, 100), "last").length, 1); eq(m.phase, "last"); run(m, 2900); eq(m.phase, "last"); ok(m.tap(q[1]));
-  eq(m.tap(of(m, m.lineup.players[1])[0]), false, "もう 1 枚だけ"); var ev = run(m, 250), e = has(ev, "match")[0]; eq([e.buzzer, e.pts, m.phase], [true, 1000 + 500 + 1000, "done"]); eq(m.timeline[23], 2500);
+  eq(m.tap(of(m, m.lineup.players[1])[0]), false, "もう 1 枚だけ"); var ev = run(m, 250), e = has(ev, "match")[0]; eq([e.buzzer, e.pts, m.phase], [true, 1000 + 1000, "done"]); eq(m.timeline[23], 2000);
 });
 t("ラストプレー：不一致なら終わり。めくらなければ 3 秒で終わり", function () {
   var m = start(), p = m.lineup.players; run(m, 23900); m.tap(of(m, p[0])[0]); run(m, 100); m.tap(of(m, p[1])[0]); run(m, 250); eq(m.phase, "done"); eq(m.tap(of(m, p[2])[0]), false);
@@ -106,14 +107,14 @@ t("時間切れのあとに場が空・ラストプレー：コートクリア�
 t("時間切れのあとに場が空・表 2 枚の判定待ち：コートクリアにしない。ブザービーターも付かない", function () {
   var m = lastPair(), s = m.score.score, q = of(m, m.lineup.crew); m.cards[q[0]].seen = m.cards[q[1]].seen = false; m.time = 300; m.tap(q[0]); run(m, 200); m.tap(q[1]); noClear(m, run(m, 100), s, false);
 });
-t("コートクリア：+3,000・配り直しの 1.0 秒は時計が止まる・連続ゴールは続く", function () {
-  var m = start(), ev = clearAll(m); eq(has(ev, "clear")[0].pts, 3000); eq(m.phase, "deal"); eq(m.score.combo, 6); var at = m.time; eq(m.tap(0), false); run(m, 990); eq([m.phase, m.time], ["deal", at]); run(m, 10); eq([m.phase, m.time, m.left()], ["play", at, 12]);
+t("コートクリア：+3,000・配り直しで見せている間は時計が止まる・連続ゴールは続く", function () {
+  var m = start(), ev = clearAll(m); eq(has(ev, "clear")[0].pts, 3000); eq(m.phase, "deal"); eq(m.score.combo, 6); var at = m.time; eq(m.tap(0), false); run(m, M.DEAL_MS - 10); eq([m.phase, m.time, m.upCards().length], ["deal", at, 0]); run(m, 10); eq([m.phase, m.time, m.left()], ["play", at, 12]);
   match(m, m.lineup.players[0]); eq(m.score.combo, 7);
 });
 t("コートクリア・前半：まだ出ていない選手、別の SEIRENES、同じ HC", function () {
   L.COURTS.forEach(function (c) {
     for (var seed = 1; seed <= 20; seed++) {
-      var m = start({ seed: seed, court: c.id }), a = m.lineup; clearAll(m); run(m, 1000); var b = m.lineup;
+      var m = start({ seed: seed, court: c.id }), a = m.lineup; clearAll(m); run(m, M.DEAL_MS); var b = m.lineup;
       var again = b.players.filter(function (id) { return a.players.indexOf(id) >= 0; }).length; eq(again, Math.max(0, c.players * 2 - 14), "前の場と重なる人数"); eq(new Set(b.players).size, c.players); ok(a.crew !== b.crew); eq(b.hc, "s1");
     }
   });
@@ -146,13 +147,13 @@ t("スター：前半・後半・配り直しを重ねても落ちない。同�
       for (var n = 0; n < 4; n++) {
         var ids = m.cards.map(function (c) { return c.id; }), u = ids.filter(function (x, i) { return ids.indexOf(x) === i; });
         eq([ids.length, u.length, u.filter(function (x) { return /^p/.test(x); }).length, u.filter(function (x) { return /^c/.test(x); }).length, u.filter(function (x) { return x === "s1"; }).length], [20, 10, 8, 1, 1]);
-        m.time = 24000; clearAll(m); run(m, 1000);
+        m.time = 24000; clearAll(m); run(m, M.DEAL_MS);
       }
     }
   }
 });
 t("進み方（1 秒ごとの得点）は 48 個で、最後は試合の得点", function () {
-  var m = start(); match(m, m.lineup.players[0]); run(m, 24000); m.startHalf(2); match(m, m.lineup.players[1]); run(m, 24000); ok(L.validTimeline(m.timeline, m.score.score)); eq(m.timeline[23], 1500);
+  var m = start(); match(m, m.lineup.players[0]); run(m, 24000); m.startHalf(2); match(m, m.lineup.players[1]); run(m, 24000); ok(L.validTimeline(m.timeline, m.score.score)); eq(m.timeline[23], 1000);
 });
 t("速いタップを 1,000 通り：表のカードは 2 枚まで・消えたカードは残らない・必ず終わる", function () {
   for (var seed = 1; seed <= 1000; seed++) {

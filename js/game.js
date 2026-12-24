@@ -85,7 +85,7 @@
 
   /** match.js の状態を、そのまま画面に写す */
   function sync() {
-    var m = G.m, peek = m.phase === "peek" || showing();
+    var m = G.m, peek = m.phase === "peek" || m.phase === "deal" || showing();   // HC の作戦・配り直し・ハーフの始まりは、全部表にして見せる
     G.cells.forEach(function (q, i) {
       var c = m.cards[i], open = !c.gone && (c.up || peek);
       var name = !c.gone && c.up;      // めくるたびに名前を出す（前半も後半も）
@@ -188,14 +188,21 @@
       Sound.play("pair", e.combo);
       if (e.three || e.nice) Sound.play("ovation", 0.6);
       comboPop(e.combo > 1 && !e.help ? e.combo : 0);
+      var st = e.help ? 0 : stageOf(e.combo);
+      cellBurst(e, st);
+      if (st > stageOf(e.combo - 1)) Sound.play("streakup", st);                       // 段階が上がった合図（光 → 炎 → 虹）
+      if (st === 4 && window.FX && !G.reduce) FX.rain(36, { spread: 400, life: 1700, fill: 0.3, colors: RAINBOW });
+      else if (st === 3 && window.FX && !G.reduce) FX.rain(18, { spread: 300, life: 1300, fill: 0.25, colors: FIRE });
       if (e.hc && G.m.phase === "peek") hcBar(e); else call(e);    // HC の作戦の間は、見えたカードをかくさないよう上段に出す
       if (e.crew) { Sound.play("great", 1.3); bigText("CHEER TIME!", "cheer", { sub: "次の3組の得点アップ！", ms: 1300, top: 13, size: 34 }); rain(30); }
       if (e.buzzer) { G.buzzer = true; Sound.play("amazing", 1.3); bigText("ブザービーター！", "strong", { sub: "+" + num(L.P.BUZZER), ms: 1700, top: 17, size: 42 }); rain(80); }
     },
     peek: function () { Sound.play("hccall", 1); },
+    peekend: function () { Sound.play("flip"); },
+    dealend: function () { Sound.play("flip"); },
     clear: function (e) {
       Sound.play("allfive"); Sound.play("ovation", 1.4);
-      bigText("コートクリア！", "strong", { sub: "+" + num(e.pts), ms: 1500, top: 17, size: 44 }); rain(80);
+      bigText("コートクリア！", "strong", { sub: "+" + num(e.pts), ms: 800, top: 17, size: 44 }); rain(80);   // 新しいカードを隠さないよう、短く
     },
     deal: function (e) { if (G.onMeet) G.onMeet(e.ids, true); build(); },
     last: function () { Sound.play("whistle"); bigText("ラストプレー！", "cheer", { sub: "あと1枚めくれます", ms: 1900, top: 13, size: 32 }); },
@@ -210,12 +217,32 @@
     }
   };
   /** 連続でそろえたときのコンボ表示（2 連続から。姉妹作と同じ、ふわっと出て消える札） */
+  /** コンボの段階：0 なし／2 光（2 連続）／3 炎（3〜4 連続）／4 虹（5 連続から）。姉妹作と同じ並び */
+  function stageOf(c) { return c >= 5 ? 4 : c >= 3 ? 3 : c >= 2 ? 2 : 0; }
+  var RAINBOW = ["#FF453A", "#FF9F2E", "#F4F06A", "#3DDC6A", "#38A8FF", "#B56BFF"], FIRE = ["#FF6A1A", "#FF3D12", "#FFB38A", "#FF8A3C"];
+  function flamesHtml(n) { var h = ""; for (var i = 0; i < n; i++) h += "<i style='left:" + (i / n * 100 - 4).toFixed(1) + "%;height:" + (62 + (i * 37) % 38) + "%;animation-delay:-" + ((i * 0.23) % 0.9).toFixed(2) + "s'></i>"; return "<div class='flames' aria-hidden='true'>" + h + "</div>"; }
+  /** そろった 2 枚の場所から：光の輪（2）／炎の柱（3）／虹の輪（4）が 1 回だけ広がる。点滅はしない */
+  function cellBurst(e, st) {
+    if (G.reduce || st < 2) return;
+    var layer = $("fx-layer"), b = layer.getBoundingClientRect();
+    [e.a, e.b].forEach(function (i) {
+      var q = G.cells[i]; if (!q) return;
+      var r = q.btn.getBoundingClientRect(), el = document.createElement("div");
+      el.className = "burst st" + st; el.style.cssText = "left:" + (r.left - b.left) + "px;top:" + (r.top - b.top) + "px;width:" + r.width + "px;height:" + r.height + "px;";
+      el.innerHTML = st === 3 ? flamesHtml(5) : "<b></b>";
+      layer.appendChild(el); after(st === 3 ? 900 : 700, function () { el.remove(); });
+    });
+  }
+  var comboTimer = 0;
   function comboPop(c) {
     var el = $("combo-pop"); if (!el) return;
-    el.classList.remove("show");
+    clearTimeout(comboTimer); el.classList.remove("show");
     if (c < 2) return;
+    el.className = "combo-pop st" + stageOf(c);
     el.innerHTML = "<b>" + c + "</b> コンボ <small>×" + L.comboMult(c).toFixed(1) + "</small>";
+    el.style.left = $("combo").offsetLeft + "px";              // 下段の「連続ゴール」の上に重ねる（カードの名前の札を隠さない）
     void el.offsetWidth; el.classList.add("show");
+    comboTimer = setTimeout(function () { el.classList.remove("show"); }, 1600);   // 「動きを減らす」でも、同じ長さで消える
   }
   function num(n) { return n.toLocaleString("en-US"); }
   function rain(n) { if (window.FX && !G.reduce) FX.rain(n, { spread: 500, life: 1900, fill: 0.3 }); }
@@ -224,15 +251,17 @@
     var h = "";
     if (e.three) h += "<span>3 POINT! +" + L.P.THREE + "</span>";
     if (e.nice) h += "<span>ナイスメモリー +" + L.P.NICE + "</span>";
-    if (e.combo > 1 && !e.help) h += "<span>連続ゴール " + e.combo + "</span>";
+    if (e.combo > 1 && !e.help) h += "<span class='tag-combo'>" + (e.combo >= 5 ? "🌈 " : e.combo >= 3 ? "🔥 " : "") + e.combo + " コンボ</span>";
     return h && "<div class='call-tags'>" + h + "</div>";
   }
   /** そろった 2 枚が中央に寄り、写真と名前が 1 枚になって大きくコール */
   function call(e) {
     var layer = $("fx-layer"), who = G.members[e.id];
     layer.querySelectorAll(".call, .fly").forEach(function (o) { o.remove(); });
-    if (!G.reduce) [e.a, e.b].forEach(function (i, k) { fly(G.cells[i], layer, k); });
-    var el = document.createElement("div"); el.className = "call " + kindOf(who);
+    var st = e.help ? 0 : stageOf(e.combo);
+    if (!G.reduce) [e.a, e.b].forEach(function (i, k) { fly(G.cells[i], layer, k, st); });
+    var el = document.createElement("div"); el.className = "call " + kindOf(who) + (st ? " st" + st : "");
+    if (st === 3) el.insertAdjacentHTML("beforeend", flamesHtml(7));
     var card = document.createElement("div"); card.className = "call-card";
     card.appendChild(Faces.avatar(who, "var(--av)"));
     var kana = G.kanaOf(who), role = G.roleOf(who);
@@ -242,10 +271,10 @@
     layer.appendChild(el);
     after(CALL_MS, function () { el.remove(); });
   }
-  function fly(q, layer, k) {
+  function fly(q, layer, k, st) {
     var b = layer.getBoundingClientRect(), r = q.btn.getBoundingClientRect(), el = document.createElement("div");
     if (!el.animate) return;
-    el.className = "fly"; el.style.cssText = "left:" + (r.left - b.left) + "px;top:" + (r.top - b.top) + "px;width:" + r.width + "px;height:" + r.height + "px;";
+    el.className = "fly" + (st ? " st" + st : ""); el.style.cssText = "left:" + (r.left - b.left) + "px;top:" + (r.top - b.top) + "px;width:" + r.width + "px;height:" + r.height + "px;";
     ["--cw", "--ch", "--fs"].forEach(function (v) { el.style.setProperty(v, $("field").style.getPropertyValue(v)); });
     el.appendChild(q.inner.lastChild.cloneNode(true)); layer.appendChild(el);
     var dx = b.width / 2 - (r.left - b.left + r.width / 2) + (k ? 22 : -22), dy = b.height * 0.46 - (r.top - b.top + r.height / 2);

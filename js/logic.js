@@ -9,7 +9,7 @@
     PAIR: 1000,                         // 1 組そろえたとき（前半も後半も同じ）
     COMBO_STEP: 0.2, COMBO_MAX: 2,      // 連続ゴールの倍率
     CHEER_ADD: 1, CHEER_PAIRS: 3,       // CHEER TIME：そのあとの 3 組の倍率に +1.0
-    THREE: 500, NICE: 300, BUZZER: 1000, CLEAR: 3000,   // 倍率をかけずに足すもの
+    THREE: 500, THREE_EVERY: 3, NICE: 300, BUZZER: 1000, CLEAR: 3000,   // 倍率をかけずに足すもの。3 POINT は連続ゴール 3 組ごと
     HELP_FLIPS: Infinity,               // バルトのお助け（相手のカードが光る）は、簡単すぎるので外した（2026-12-24）。数字（2 など）を入れると戻る
     EXP: 10
   };
@@ -106,12 +106,13 @@
   L.comboMult = function (n) { return Math.min(L.P.COMBO_MAX, Math.round((1 + L.P.COMBO_STEP * Math.max(0, n - 1)) * 10) / 10); };
   function exp(s, id) { s.expGain[id] = (s.expGain[id] || 0) + L.P.EXP; }
   L.countFlip = function (s, id) { if (!s.flips[id]) s.flipOrder.push(id); s.flips[id] = (s.flips[id] || 0) + 1; };
-  /** 1 組そろえた。o：{ id, crew, flips, three, nice, buzzer, help } */
+  /** 1 組そろえた。o：{ id, crew, flips, nice, buzzer, help } */
   L.scorePair = function (s, o) {
     if (!o.help) s.combo++;                              // お助けのターンは、連続ゴールが増えも減りもしない
     var c = s.counts, cheer = s.cheer > 0, mult = L.comboMult(s.combo) + (cheer ? L.P.CHEER_ADD : 0);
     var pts = Math.round(L.P.PAIR * mult), bonus = 0;
-    var three = !!o.three && !o.help, nice = !!o.nice && !o.help && !three;
+    // 3 POINT：連続ゴールが 3 の倍数（3・6・9…組目）になった組に付く（2026-12-24 変更。前は「まだ見ていない 2 枚をそろえる」）
+    var three = !o.help && s.combo > 0 && s.combo % L.P.THREE_EVERY === 0, nice = !!o.nice && !o.help;
     if (three) { bonus += L.P.THREE; c.three++; }
     if (nice) { bonus += L.P.NICE; c.nice++; }
     if (o.buzzer) { bonus += L.P.BUZZER; c.buzzer++; }

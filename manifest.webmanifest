@@ -1,0 +1,16 @@
+{
+  "name": "めくって！オレンジバイキングス",
+  "short_name": "めくって！OV",
+  "description": "愛媛オレンジバイキングスの選手の顔と名前をそろえる神経衰弱ゲーム（モック）",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B0B0C",
+  "theme_color": "#0B0B0C",
+  "lang": "ja",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

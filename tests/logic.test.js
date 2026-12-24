@@ -93,8 +93,8 @@ t("クイズ：正解は 1 つ・選択肢は 3 つで重ならない・対象�
     }
   });
 });
-t("称号：9 個。条件のちょうど境目", function () {
-  eq(L.TITLES.length, 9); eq(L.evalTitles({}, MEMBERS), []);
+t("称号：8 個。条件のちょうど境目", function () {
+  eq(L.TITLES.length, 8); eq(L.evalTitles({}, MEMBERS), []);
   eq(L.evalTitles({ stats: { clears: 0, maxCombo: 5, buzzers: 0, maxThree: 2, maxPairs: 14, quizCorrect: 4 }, courts: { star: { plays: 0 } } }, MEMBERS), []);
   var all = { stats: { clears: 1, maxCombo: 6, buzzers: 1, maxThree: 3, maxPairs: 15, quizCorrect: 5 }, courts: { star: { plays: 1 } }, cards: {}, mvp: {} };
   MEMBERS.forEach(function (m) { all.cards[m.id] = { met: true, exp: 0 }; if (m.type === "player") all.mvp[m.id] = 1; });

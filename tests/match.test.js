@@ -50,26 +50,20 @@ t("ナイスメモリー：その人で一度外していたら付かない", fu
 });
 t("HC の作戦：1.5 秒見える・時計は止まる・めくれない・そのあとは 3 POINT にならず、ナイスメモリーになる", function () {
   var m = start(), p = m.lineup.players, ev = match(m, "s1"); eq(has(ev, "peek").length, 1); eq(m.phase, "peek");
-  var at = m.time; eq(m.tap(of(m, p[0])[0]), false); eq(has(run(m, 1490), "peekend").length, 0); eq(m.time, at); eq(m.upCards().length, 0, "めくった扱いにしない");
+  var at = m.time; eq(m.tap(of(m, p[0])[0]), false); eq(has(run(m, M.PEEK_MS - 10), "peekend").length, 0); eq(m.time, at); eq(m.upCards().length, 0, "めくった扱いにしない");
   eq(has(run(m, 10), "peekend").length, 1); eq(m.phase, "play"); eq(m.time, at); run(m, 100); eq(m.time, at - 100);
   var e = has(match(m, p[0]), "match")[0]; eq([e.three, e.nice], [false, true]);
 });
 t("HC の作戦：残り 0 枚なら起きない（そのままコートクリア）", function () {
   var m = start(); m.lineup.players.concat([m.lineup.crew]).forEach(function (id) { match(m, id); }); var ev = match(m, "s1"); eq([has(ev, "peek").length, has(ev, "clear").length, m.phase], [0, 1, "deal"]);
 });
-t("お助け：2 回めくったカードを 1 枚目にめくると、相手が光る", function () {
+t("お助けは出ない：何度めくったカードを 1 枚目にめくっても、相手は光らない。連続ゴールもふつうに数える", function () {
   var m = start(), p = m.lineup.players, a = of(m, p[0]), o = [of(m, p[1])[0], of(m, p[2])[0]];
-  miss(m, a[0], o[0]); miss(m, o[1], a[0]); eq(m.help, -1); eq(m.cards[a[0]].flips, 2);
-  m.tap(a[0]); var e = has(m.take(), "help")[0]; eq([e.i, e.partner, m.help], [a[0], a[1], a[1]]); eq(m.score.expGain.m1, 10); eq(m.score.counts.help, 1);
+  miss(m, a[0], o[0]); miss(m, o[1], a[0]); miss(m, a[0], o[0]); ok(m.cards[a[0]].flips >= 3);
+  m.tap(a[0]); eq(has(m.take(), "help").length, 0); eq(m.help, -1); run(m, 250); m.tap(a[1]);
+  var e = has(run(m, 250), "match")[0]; eq([e.help, m.score.counts.help, m.score.expGain.m1], [false, 0, undefined]); eq(m.score.combo, 1);
 });
-t("お助け：2 枚目としてめくったときは出ない", function () {
-  var m = start(), p = m.lineup.players, a = of(m, p[0]), b = of(m, p[1]), c = of(m, p[2]); miss(m, a[0], b[0]); miss(m, c[0], a[0]); eq(has(two(m, b[1], a[0]), "help").length, 0);
-});
-t("お助けのターンでそろえても、連続ゴールは動かない。3 POINT・ナイスメモリーも付かない", function () {
-  var m = start(), p = m.lineup.players, a = of(m, p[0]), b = of(m, p[1]), c = of(m, p[2]); miss(m, a[0], b[0]); miss(m, a[0], c[0]);
-  match(m, p[3]); eq(m.score.combo, 1); var e = has(two(m, a[0], a[1]), "match")[0]; eq([e.help, e.three, e.nice, e.pts, m.score.combo, m.help], [true, false, false, 1000, 1, -1]);
-  match(m, p[1]); eq(m.score.combo, 2);
-});
+t("HC の作戦は 3 秒", function () { eq(M.PEEK_MS, 3000); });
 t("後半：前半と同じ顔合わせ。同じ人の 2 枚がそろい、1,000 点（＋3 POINT）", function () {
   var m = toHalf2(start()), p = m.lineup.players;
   eq(m.cards.length, 12); p.concat([m.lineup.crew, m.lineup.hc]).forEach(function (id) { eq(of(m, id).length, 2, "1 人 2 枚"); });
@@ -100,7 +94,7 @@ t("時間切れのあとの HC：点は入るが、見せる時間は無い", fu
   var m = start(), q = of(m, "s1"); run(m, 23900); m.tap(q[0]); run(m, 100); m.tap(q[1]); var ev = run(m, 250); eq([has(ev, "match").length, has(ev, "peek").length, m.phase], [1, 0, "done"]);
 });
 /** 最後の 1 組（SEIRENES）だけを残す */
-function lastPair() { var m = start(); m.lineup.players.concat(["s1"]).forEach(function (id) { match(m, id); if (m.phase === "peek") run(m, 1500); }); eq(m.left(), 2); return m; }
+function lastPair() { var m = start(); m.lineup.players.concat(["s1"]).forEach(function (id) { match(m, id); if (m.phase === "peek") run(m, M.PEEK_MS); }); eq(m.left(), 2); return m; }
 /** 場が空で終わり、コートクリアが何も付いていない。得点は、その組の分（とブザービーター）だけ増える */
 function noClear(m, ev, before, buzzer) {
   var e = has(ev, "match")[0]; eq([m.left(), m.phase, e.buzzer], [0, "done", buzzer]); eq([has(ev, "clear").length, has(ev, "deal").length, m.score.counts.clear, m.score.counts.buzzer], [0, 0, 0, buzzer ? 1 : 0]);

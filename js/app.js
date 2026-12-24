@@ -110,7 +110,9 @@
   /* ---------- ホーム（コート選び） ---------- */
   function metCount() { return MEMBERS.filter(function (m) { return S.card(m.id).met; }).length; }
   /** 選んでいるコート（まだ選べないコートが保存されていたらルーキー） */
-  function courtId() { var id = L.court(S.data.court).id; return L.courtOpen(id, S.data.courts) ? id : L.COURTS[0].id; }
+  // まずはルーキー（12 枚）だけのシンプルな版（2026-12-24）。null にすると、コート選び・コートごとの記録・コート解放の知らせが戻る
+  var ONLY_COURT = "rookie";
+  function courtId() { if (ONLY_COURT) return ONLY_COURT; var id = L.court(S.data.court).id; return L.courtOpen(id, S.data.courts) ? id : L.COURTS[0].id; }
   function renderHome() {
     $("home-card-count").textContent = metCount() + " / " + MEMBERS.length;
     $("home-best").textContent = S.data.stats.plays ? S.data.stats.plays + "回プレイ" : "";
@@ -118,6 +120,7 @@
     renderCourts();
   }
   function renderCourts() {
+    $("court-pick").hidden = !!ONLY_COURT; if (ONLY_COURT) return;
     var now = courtId();
     $("court-pick").innerHTML = L.COURTS.map(function (c) {
       var open = L.courtOpen(c.id, S.data.courts), best = S.data.courts[c.id].best;
@@ -151,7 +154,7 @@
     current = null; show("tipoff");
   }
   function lineupIds() { return match.lineup.players.concat([match.lineup.crew, match.lineup.hc]); }
-  /** 場に出た人：カードを手に入れ、出た回数を 1 つ増やす（1 試合に 1 回）。バルトはお助けに出たとき */
+  /** 場に出た人：カードを手に入れ、出た回数を 1 つ増やす（1 試合に 1 回）。バルトは自己ベストを更新したとき（結果画面に出てくる） */
   function meet(ids, count) {
     ids.forEach(function (id) {
       var c = S.card(id);
@@ -188,14 +191,14 @@
   function newBadge(m) { return match.newCards.indexOf(m.id) >= 0 ? "<div class='new-badge'>NEW<br><small>カード獲得</small></div>" : ""; }
   function renderTipoff(court) {
     var list = $("tipoff-list");
-    list.innerHTML = "<div class='tip-label'>" + court.name + "　" + court.cols * court.rows + "枚・" + (court.cols * court.rows / 2) + "人</div>";
+    list.innerHTML = "<div class='tip-label'>" + (ONLY_COURT ? "" : court.name + "　") + court.cols * court.rows + "枚・" + (court.cols * court.rows / 2) + "人</div>";
     lineupIds().forEach(function (id, i) {
       var m = byId[id], hc = L.isCoach(m), crew = L.isCrew(m), row = document.createElement("div");
       row.className = "intro-row" + (hc ? " sp-row" : ""); row.style.animationDelay = (i * 0.25) + "s";
       row.appendChild(hc ? goldRing(Faces.avatar(m, "58px")) : Faces.avatar(m, "58px", crew ? "#8E8E96" : "#ED6D00"));
       row.insertAdjacentHTML("beforeend", "<div class='intro-text'>" + (m.type === "player" ? "" : "<div class='sp-role" + (hc ? "" : " crew") + "'>" + esc(G.roleOf(m)) + "</div>") +
         (kanaOf(m) ? "<div class='kana'>" + esc(kanaOf(m)) + "</div>" : "") + "<div class='name'>" + (crew ? esc(m.name) : memberLine(m)) + "</div>" +
-        (hc ? "<div class='sub'>そろえると、<wbr>残りのカードが<wbr>1.5秒見える</div>" : crew ? "<div class='sub'>そろえると、<wbr>次の3組の<wbr>得点アップ</div>" : "") + "</div>" + newBadge(m));
+        (hc ? "<div class='sub'>そろえると、<wbr>残りのカードが<wbr>3秒見える</div>" : crew ? "<div class='sub'>そろえると、<wbr>次の3組の<wbr>得点アップ</div>" : "") + "</div>" + newBadge(m));
       list.appendChild(row);
     });
     if (match.newCards.length) setTimeout(function () { Sound.play("card"); }, 600);
@@ -416,10 +419,11 @@
       var after = L.levelFromExp(card.exp);
       return { m: byId[id], add: res.expGain[id], lv: after, up: after > before, isNew: match.newCards.indexOf(id) >= 0 };
     });
+    if (isRecord) meet([L.BALTO_ID], false);   // バルトのカード：お助けを外したので、自己ベスト更新のお祝いに出てきたときに手に入る
     var titles = L.evalTitles(d, MEMBERS), newTitles = titles.filter(function (t) { return d.titles.indexOf(t) < 0; });
     d.titles = titles;
     S.save();
-    var opened = L.COURTS.filter(function (x) { return x.need === res.court && ct.plays === 1; })[0];
+    var opened = !ONLY_COURT && L.COURTS.filter(function (x) { return x.need === res.court && ct.plays === 1; })[0];
     renderResult(res, { isRecord: isRecord, prevBest: prev.best, rank: rank, plays: ct.plays, top: ct.top, newTitles: newTitles, opened: opened });
     show("result");
     if (!isRecord) domConfetti(30);   // 更新したときは、得点が自己ベストの線を越えた瞬間に（revealScore）
@@ -443,7 +447,7 @@
 
   function renderResult(res, info) {
     var body = $("result-body"), m = byId[res.mvp.id], real = res.mvp.mvp;
-    var h = "<div class='res-head'>試合終了<small>" + L.court(res.court).name + "</small></div>";
+    var h = "<div class='res-head'>試合終了" + (ONLY_COURT ? "" : "<small>" + L.court(res.court).name + "</small>") + "</div>";
     h += "<div class='res-score' id='res-score'><small>スコア</small><b id='res-score-num'>0</b></div>";
     var pb = info.prevBest, top = Math.max(res.score, pb, 1), first = info.isRecord && !pb;
     if (pb) {   // どこまで届いたかのバー。縦線＝自己ベスト
@@ -471,7 +475,7 @@
       (kanaOf(m) ? "<div class='kana'>" + esc(kanaOf(m)) + "</div>" : "") + "<div class='mvp-name'>" + memberLine(m) + "</div>" +
       "<div class='sub'>" + memberSub(m) + "</div>" + (real ? "<div class='mvp-n'>" + res.mvp.n + "回めくってそろえた</div>" : "") +
       triviaHtml(m, idx) + (more ? "<div class='mvp-more'>タップでほかのプチ情報 ›</div>" : "") + "</div>";
-    h += "<div class='res-sec'>これまでの記録<small>" + L.court(res.court).name + "</small></div>" + rankListHtml(info);
+    h += "<div class='res-sec'>これまでの記録" + (ONLY_COURT ? "" : "<small>" + L.court(res.court).name + "</small>") + "</div>" + rankListHtml(info);
     var c = res.counts;
     h += "<div class='res-stats'><div><small>そろえた組</small><b>" + res.pairs + "</b></div><div><small>最長の連続ゴール</small><b>" + c.maxCombo + "</b></div><div><small>コートクリア</small><b>" + c.clear + "</b></div></div>" +
       "<div class='shot-line'><span>3 POINT <b>" + c.three + "</b></span><span>ナイスメモリー <b>" + c.nice + "</b></span><span>ブザービーター <b>" + c.buzzer + "</b></span><span>クイズ <b>" + (match.quizCorrect ? "正解" : "−") + "</b></span></div>";
@@ -616,12 +620,12 @@
   /* ---------- 記録（コートごと＋全体） ---------- */
   function renderRecords() {
     var d = S.data, st = d.stats, id = recCourt || courtId(), ct = d.courts[id];
-    var h = "<div class='rec-tabs' role='tablist'>" + L.COURTS.map(function (c) { return "<button role='tab' aria-selected='" + (c.id === id) + "' class='" + (c.id === id ? "sel" : "") + "' data-act='rec-court' data-court='" + c.id + "'>" + c.name + "</button>"; }).join("") + "</div>";
+    var h = ONLY_COURT ? "" : "<div class='rec-tabs' role='tablist'>" + L.COURTS.map(function (c) { return "<button role='tab' aria-selected='" + (c.id === id) + "' class='" + (c.id === id ? "sel" : "") + "' data-act='rec-court' data-court='" + c.id + "'>" + c.name + "</button>"; }).join("") + "</div>";
     h += "<div class='rec-best'><small>自己ベスト</small><b>" + num(ct.best || 0) + "</b><small>点</small></div>";
     if (ct.best && L.validTimeline(ct.timeline, ct.best)) h += timelineChart([{ tl: ct.timeline, cls: "cur", label: "自己ベストの進み方" }]);
     h += "<div class='res-sec'>ハイスコア TOP10</div><ol class='top-list'>" + (ct.top.length ? "" : "<li class='empty'>まだ記録がありません</li>") +
       ct.top.map(function (t, i) { return "<li><span class='rk'>" + (i + 1) + "</span><b>" + num(t.score) + "</b><small>" + esc(t.date) + "</small></li>"; }).join("") + "</ol>";
-    h += "<div class='res-sec'>すべてのコートの記録</div><div class='res-stats four'><div><small>プレイ回数</small><b>" + st.plays + "</b></div><div><small>1試合の最多組数</small><b>" + st.maxPairs + "</b></div><div><small>最長の連続ゴール</small><b>" + st.maxCombo + "</b></div><div><small>コートクリア</small><b>" + st.clears + "</b></div></div>";
+    h += "<div class='res-sec'>これまでの合計</div><div class='res-stats four'><div><small>プレイ回数</small><b>" + st.plays + "</b></div><div><small>1試合の最多組数</small><b>" + st.maxPairs + "</b></div><div><small>最長の連続ゴール</small><b>" + st.maxCombo + "</b></div><div><small>コートクリア</small><b>" + st.clears + "</b></div></div>";
     var mv = MEMBERS.filter(function (m) { return d.mvp[m.id] > 0; }).sort(function (a, b) { return d.mvp[b.id] - d.mvp[a.id]; });
     h += "<div class='res-sec'>MVP になった回数（" + mv.length + " / " + POOL.players.length + "人）</div><div class='mvp-list' id='mvp-list'>" + (mv.length ? "" : "<p class='small-note'>まだいません</p>") + "</div>";
     h += "<div class='res-sec'>称号（" + d.titles.length + " / " + L.TITLES.length + "）</div>" + badges(L.TITLES, d.titles);

@@ -3,7 +3,10 @@
 (function () {
   "use strict";
   var L = window.Logic, M = window.Match;
-  var INTRO_MS = 1100;          // ハーフの始めに配って見せる間。時計はまだ動かしていない
+  // ハーフの始め（時計はまだ動かさない・タップもまだ効かない）：合図の文字 → 全部のカードを表にして見せる → 裏に戻す → スタート
+  var TITLE_MS = 700, SHOW_MS = 2000, CLOSE_MS = 350, INTRO_MS = TITLE_MS + SHOW_MS + CLOSE_MS;
+  /** いま、始まりの「全部見せる」の最中か */
+  function showing() { return G.intro > CLOSE_MS && G.intro <= CLOSE_MS + SHOW_MS; }
   var END_MS = 1700;            // 「ハーフタイム」「タイムアップ」を見せる長さ
   var BUZZER_MS = 1200;         // 「ブザービーター！」を見せてから「ハーフタイム」「タイムアップ」に替えるまで
   var CALL_MS = 950;            // 名前のコール（出てから薄れて消えるまで。その間も次をめくれる）
@@ -82,7 +85,7 @@
 
   /** match.js の状態を、そのまま画面に写す */
   function sync() {
-    var m = G.m, peek = m.phase === "peek";
+    var m = G.m, peek = m.phase === "peek" || showing();
     G.cells.forEach(function (q, i) {
       var c = m.cards[i], open = !c.gone && (c.up || peek);
       var name = !c.gone && c.up;      // めくるたびに名前を出す（前半も後半も）
@@ -126,8 +129,8 @@
     G.timers = []; footKey = {}; resetScore();
   };
   G.startHalf = function (half) {
-    G.m.startHalf(half); G.active = true; G.paused = G.buzzer = false; G.intro = INTRO_MS; G.timers = []; clearFx();
-    build(); bigText(half === 1 ? "ティップオフ！" : "後半スタート！", "start", { sub: half === 1 ? "同じ顔をそろえよう" : "新しい顔ぶれ！", ms: INTRO_MS + 250, top: 46 });
+    G.m.startHalf(half); G.active = true; G.paused = G.buzzer = false; G.intro = INTRO_MS; G.shown = false; G.timers = []; clearFx();
+    build(); bigText(half === 1 ? "ティップオフ！" : "後半スタート！", "start", { sub: half === 1 ? "カードをおぼえよう" : "新しい顔ぶれ！おぼえよう", ms: TITLE_MS + 150, top: 46 });
     Sound.play("whistle"); hud(); loop.start();
   };
   G.score = function () { return G.m ? G.m.score.score : 0; };
@@ -159,6 +162,8 @@
     if (!G.running) return;
     var play = dt;
     if (G.intro > 0) { play = Math.max(0, dt - G.intro); G.intro -= dt; }
+    var sh = showing();
+    if (sh !== G.shown) { G.shown = sh; Sound.play("flip"); sync(); }   // 全部のカードを表に／裏に
     if (G.active && G.intro <= 0) handle(G.m.update(play));
     hud(dt);
   }
@@ -177,11 +182,12 @@
   }
   var on = {
     flip: function () { Sound.play("flip"); },
-    miss: function () { Sound.play("nopair"); },
+    miss: function () { Sound.play("nopair"); comboPop(0); },
     help: function () { Sound.play("balto"); if (G.onMeet) G.onMeet([L.BALTO_ID], false); },
     match: function (e) {
       Sound.play("pair", e.combo);
       if (e.three || e.nice) Sound.play("ovation", 0.6);
+      comboPop(e.combo > 1 && !e.help ? e.combo : 0);
       if (e.hc && G.m.phase === "peek") hcBar(e); else call(e);    // HC の作戦の間は、見えたカードをかくさないよう上段に出す
       if (e.crew) { Sound.play("great", 1.3); bigText("CHEER TIME!", "cheer", { sub: "次の3組の得点アップ！", ms: 1300, top: 13, size: 34 }); rain(30); }
       if (e.buzzer) { G.buzzer = true; Sound.play("amazing", 1.3); bigText("ブザービーター！", "strong", { sub: "+" + num(L.P.BUZZER), ms: 1700, top: 17, size: 42 }); rain(80); }
@@ -203,9 +209,17 @@
       after(end, function () { loop.stop(); clearFx(); if (G.onHalfEnd) G.onHalfEnd(e.half); });
     }
   };
+  /** 連続でそろえたときのコンボ表示（2 連続から。姉妹作と同じ、ふわっと出て消える札） */
+  function comboPop(c) {
+    var el = $("combo-pop"); if (!el) return;
+    el.classList.remove("show");
+    if (c < 2) return;
+    el.innerHTML = "<b>" + c + "</b> コンボ <small>×" + L.comboMult(c).toFixed(1) + "</small>";
+    void el.offsetWidth; el.classList.add("show");
+  }
   function num(n) { return n.toLocaleString("en-US"); }
   function rain(n) { if (window.FX && !G.reduce) FX.rain(n, { spread: 500, life: 1900, fill: 0.3 }); }
-  function clearFx() { $("fx-layer").innerHTML = ""; $("hc-bar").classList.remove("on"); countKey = -1; showCount(0); }
+  function clearFx() { $("fx-layer").innerHTML = ""; $("hc-bar").classList.remove("on"); comboPop(0); countKey = -1; showCount(0); }
   function bonusTags(e) {
     var h = "";
     if (e.three) h += "<span>3 POINT! +" + L.P.THREE + "</span>";
@@ -238,7 +252,7 @@
     el.animate([{ transform: "none", opacity: 1 }, { transform: "translate(" + dx + "px," + dy + "px) scale(1.2)", opacity: 1, offset: 0.7 }, { transform: "translate(" + dx + "px," + dy + "px) scale(1.25)", opacity: 0 }], { duration: 320, easing: "cubic-bezier(.3,.7,.3,1)", fill: "forwards" });
     after(320, function () { el.remove(); });
   }
-  /** HC の作戦：上段（スコアボードの上）に金色の帯で大きくコール。時計が止まっている 1.5 秒だけ */
+  /** HC の作戦：上段（スコアボードの上）に金色の帯で大きくコール。時計が止まっているあいだだけ */
   function hcBar(e) {
     var bar = $("hc-bar"), who = G.members[e.id], av = Faces.avatar(who, "52px"); av.classList.add("ring-gold");
     bar.innerHTML = ""; bar.appendChild(av);

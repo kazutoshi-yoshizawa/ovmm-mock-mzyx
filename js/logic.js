@@ -10,7 +10,7 @@
     COMBO_STEP: 0.2, COMBO_MAX: 2,      // 連続ゴールの倍率
     CHEER_ADD: 1, CHEER_PAIRS: 3,       // CHEER TIME：そのあとの 3 組の倍率に +1.0
     THREE: 500, NICE: 300, BUZZER: 1000, CLEAR: 3000,   // 倍率をかけずに足すもの
-    HELP_FLIPS: 2,                      // この回数めくってそろっていないカードを 1 枚目にめくると、バルトのお助け
+    HELP_FLIPS: Infinity,               // バルトのお助け（相手のカードが光る）は、簡単すぎるので外した（2026-12-24）。数字（2 など）を入れると戻る
     EXP: 10
   };
   L.LEVEL_EXP = [0, 20, 60, 150, 300]; // レベル 1〜5 に必要な経験値
@@ -291,7 +291,6 @@
     { id: "pairs15", name: "1試合15組", desc: "1試合で15組そろえる" },
     { id: "allmet", name: "全員集合", desc: "24人全員に出会う" },
     { id: "mvpall", name: "全員が主役", desc: "14選手全員を MVP に" },
-    { id: "star1", name: "スターの舞台へ", desc: "スターのコートで1回終える" },
     { id: "quiz5", name: "物知り", desc: "クイズに5回正解" }
   ];
   /** save と members から、達成している称号 id の一覧 */
@@ -303,7 +302,7 @@
     when(st.clears >= 1, "clear1"); when(st.maxCombo >= 6, "combo6"); when(st.buzzers >= 1, "buzzer1"); when(st.maxThree >= 3, "three3"); when(st.maxPairs >= 15, "pairs15");
     when(members.length && members.every(function (m) { return cards[m.id] && cards[m.id].met; }), "allmet");
     when(players.length && players.every(function (m) { return mvp[m.id] > 0; }), "mvpall");
-    when(courts.star && courts.star.plays >= 1, "star1"); when(st.quizCorrect >= 5, "quiz5");
+    when(st.quizCorrect >= 5, "quiz5");
     return got;
   };
 

@@ -153,6 +153,7 @@
     renderTipoff(court);
     current = null; show("tipoff");
   }
+  function lineupOf(q) { return q.players.concat([q.crew, q.hc]); }
   function lineupIds() { return match.lineup.players.concat([match.lineup.crew, match.lineup.hc]); }
   /** 場に出た人：カードを手に入れ、出た回数を 1 つ増やす（1 試合に 1 回）。バルトは自己ベストを更新したとき（結果画面に出てくる） */
   function meet(ids, count) {
@@ -385,7 +386,7 @@
       var arrow = document.createElement("div"); arrow.className = "sub-arrow"; arrow.textContent = "→";
       var inn = document.createElement("div"); inn.className = "sub-side in";
       inn.appendChild(Faces.avatar(s.in, "64px", "#ED6D00"));
-      inn.insertAdjacentHTML("beforeend", "<div class='sub-tag'>IN" + (s.crew ? "　SEIRENES" : "") + (isNew ? "・NEW" : "") + "</div>" + (kanaOf(s.in) ? "<div class='kana'>" + esc(kanaOf(s.in)) + "</div>" : "") + "<div class='sub-name'>" + (s.crew ? esc(s.in.name) : memberLine(s.in)) + "</div>");
+      inn.insertAdjacentHTML("beforeend", "<div class='sub-tag'>IN" + (isNew ? "・NEW" : "") + "</div>" + (kanaOf(s.in) ? "<div class='kana'>" + esc(kanaOf(s.in)) + "</div>" : "") + "<div class='sub-name'>" + (s.crew ? esc(s.in.name) : memberLine(s.in)) + "</div>");
       row.appendChild(out); row.appendChild(arrow); row.appendChild(inn);
       body.appendChild(row);
     });
@@ -676,7 +677,9 @@
     },
     "half-next": function () {
       if (current !== "halftime") return;
-      Sound.newHalf(); show("game"); G.startHalf(2); onTurn();
+      Sound.newHalf(); show("game"); G.startHalf(2);
+      meet(lineupOf(G.m.lineup), true);   // 後半から出る人のカードを手に入れ、出た回数を数える
+      onTurn();
     },
     "court": function (el) { S.data.court = el.getAttribute("data-court"); S.save(); Sound.play("tap"); renderCourts(); },
     "rec-court": function (el) { recCourt = el.getAttribute("data-court"); renderRecords(); },

@@ -962,3 +962,5 @@ body.paused .field { filter: blur(16px); }
 /* 動きを減らす：ゆらぎ・流れる色・広がる輪は出さない（色と光だけ残す） */
 body.reduce .flames, body.reduce .burst { display: none; }
 body.reduce .call.st4 .call-card::before, body.reduce .call.st4 .call-card::after, body.reduce .call.st4 .call-pts { animation: none !important; }
+/* ハーフタイムの SCORE：スクロールしても上に残す（+1,000 が飛んでいく先が、低い画面でも見えるように） */
+#scr-halftime .half-score { position: sticky; top: 0; z-index: 4; box-shadow: 0 0 0 6px var(--bg); }

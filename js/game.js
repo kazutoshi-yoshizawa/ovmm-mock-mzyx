@@ -67,9 +67,14 @@
     var box = $("court"), m = G.m;
     if (!m || !box.clientWidth) return;
     var W = box.clientWidth, H = box.clientHeight, cols = m.court.cols, rows = m.court.rows, gap = cols === 3 ? 10 : 7, pad = 8;
-    var lab = H / rows > 125 ? 30 : 27;
-    var cw = Math.min(170, Math.floor((W - pad * 2 - gap * (cols - 1)) / cols)), ch = Math.min(Math.floor((H - 6) / rows) - lab, Math.round(cw * 1.42));
-    var f = $("field");
+    var cw = Math.min(170, Math.floor((W - pad * 2 - gap * (cols - 1)) / cols)), f = $("field");
+    // 名前の札がカード（あご）にかぶらないように、この場でいちばん背の高い札のぶんだけ、カードの下に場所を取る。
+    // 札の幅はカードの幅で決まるので、先に幅を入れてから高さを測る。カードが小さくなりすぎるときだけ、はみ出しを許す
+    f.style.setProperty("--cw", cw + "px"); f.style.setProperty("--lab", "0px");
+    var need = 0; (G.cells || []).forEach(function (q) { need = Math.max(need, q.lbl.offsetHeight); });
+    var rowH = Math.floor((H - 6) / rows), lab = Math.max(H / rows > 125 ? 30 : 27, need + 3);
+    lab = Math.max(27, Math.min(lab, rowH - Math.round(cw * 0.78)));
+    var ch = Math.min(rowH - lab, Math.round(cw * 1.42));
     f.style.gridTemplateColumns = "repeat(" + cols + "," + cw + "px)"; f.style.columnGap = gap + "px";
     f.style.setProperty("--cw", cw + "px"); f.style.setProperty("--ch", ch + "px"); f.style.setProperty("--lab", lab + "px"); f.style.setProperty("--fs", Math.max(cw, ch) + "px");
     layoutBoard(); countKey = -1;

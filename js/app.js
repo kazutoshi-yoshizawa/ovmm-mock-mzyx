@@ -7,6 +7,7 @@
   var MEMBERS = L.gameMembers(window.MEMBERS || []), POOL = L.pool(MEMBERS);
   var TRIVIA = window.TRIVIA || {};
   var TEAM = window.CREW_TEAM_NAME || "";
+  var COUPON_SCORE = 20000;   // 来場クーポン（見本）がもらえる得点。仮の値
   var SCHEDULE = window.SCHEDULE || { games: [] };
   var DEBUG = /[?&]debug=1/.test(location.search);
   var rng = L.rng();
@@ -25,7 +26,7 @@
     next.classList.add("active");
     next.querySelectorAll(".scroll").forEach(function (s) { s.scrollTop = 0; });
     current = name;
-    var scn = { game: "game", halftime: "half", result: "result" }[name];
+    var scn = { game: "game", halftime: "half", result: "result", coupon: null }[name];
     Sound.scene(scn || "home");   // BGM の場面（小節の頭で切り替わる）
     if (name === "howto") renderHowto();
     if (name === "home") renderHome();
@@ -239,6 +240,8 @@
     var now = new Date();
     ct.top.push({ score: res.score, date: now.getFullYear() + "/" + (now.getMonth() + 1) + "/" + now.getDate() });
     ct.top.sort(function (a, b) { return b.score - a.score; });
+    // 今回の順位：自分より高い記録の数＋1（同点は同じ順位）。10 位より下は「ランク外」。記録はコートごと
+    var rank = ct.top.filter(function (t) { return t.score > res.score; }).length + 1;
     ct.top = ct.top.slice(0, 10);
     st.maxPairs = Math.max(st.maxPairs, res.pairs); st.maxCombo = Math.max(st.maxCombo, c.maxCombo); st.maxThree = Math.max(st.maxThree, c.three);
     st.clears += c.clear; st.buzzers += c.buzzer;
@@ -253,9 +256,25 @@
     d.titles = titles;
     S.save();
     var opened = L.COURTS.filter(function (x) { return x.need === res.court && ct.plays === 1; })[0];
-    renderResult(res, { isRecord: isRecord, prevBest: prev.best, prevTl: prev.timeline, gains: gains, newTitles: newTitles, opened: opened });
+    renderResult(res, { isRecord: isRecord, prevBest: prev.best, rank: rank, plays: ct.plays, top: ct.top, newTitles: newTitles, opened: opened });
     show("result");
     if (!isRecord) domConfetti(30);   // 更新したときは、得点が自己ベストの線を越えた瞬間に（revealScore）
+  }
+
+  /** 今回の順位の 1 行（1 画面目）。上位 10 件の中の順位。10 位より下は「ランク外」 */
+  function rankHeadHtml(score, info) {
+    var top = info.top, rank = info.rank, inTop = rank <= top.length && rank <= 10;
+    if (inTop) return "<div class='rank-head" + (rank === 1 ? " first" : "") + "'><small>今回の順位</small><span><b>" + rank + "</b>位</span><small>これまでの " + info.plays + " 回の中で</small></div>";
+    var last = top[top.length - 1];
+    return "<div class='rank-head out'><small>今回の順位</small><span>ランク外</span><small>10位まであと <b>" + num(last.score - score + 1) + "</b>点</small></div>";
+  }
+  /** これまでの記録の表（下のほう）。上位 5 件と、今回の行を並べる */
+  function rankListHtml(info) {
+    var top = info.top, rank = info.rank, inTop = rank <= top.length && rank <= 10, h = "<div class='rank-box'><ol class='top-list rank-list'>";
+    function row(i, me) { return "<li" + (me ? " class='me'" : "") + "><span class='rk'>" + (i + 1) + "</span><b>" + num(top[i].score) + "</b><small>" + (me ? "今回" : esc(top[i].date)) + "</small></li>"; }
+    for (var i = 0; i < Math.min(5, top.length); i++) h += row(i, inTop && i === rank - 1);
+    if (inTop && rank > 5) h += (rank > 6 ? "<li class='gap'>…</li>" : "") + row(rank - 1, true);
+    return h + "</ol></div>";
   }
 
   function renderResult(res, info) {
@@ -274,7 +293,13 @@
     } else if (pb) {
       h += "<div class='res-best wait' id='res-verdict'>" + (res.score === pb ? "自己ベストに並びました！" : "自己ベストまであと <b>" + num(pb - res.score) + "</b>") + "</div>";
     }
-    // MVP はこのゲームの主役なので、得点のすぐ下に出す
+    // 1 画面目：スコア → 自己ベストまで → 今回の順位 → 来場クーポン → 本日の MVP（姉妹作と同じ並び）
+    h += rankHeadHtml(res.score, info);
+    if (res.score >= COUPON_SCORE) {
+      h += "<button class='btn btn-gold btn-lg wide' data-act='coupon'>🎟 来場クーポンを受け取る</button>";
+    } else {
+      h += "<div class='coupon-hint'>🎟 来場クーポンまで あと <b>" + (COUPON_SCORE - res.score).toLocaleString() + "</b> 点<small>（" + COUPON_SCORE.toLocaleString() + "点以上）</small></div>";
+    }
     var hasT = !!(TRIVIA[m.id] && TRIVIA[m.id].length), more = hasT && TRIVIA[m.id].length > 1, idx = S.data.triviaSeen[m.id] || 0;
     if (hasT) { S.data.triviaSeen[m.id] = idx + 1; S.save(); }
     match.mvp = m;
@@ -282,29 +307,30 @@
       (kanaOf(m) ? "<div class='kana'>" + esc(kanaOf(m)) + "</div>" : "") + "<div class='mvp-name'>" + memberLine(m) + "</div>" +
       "<div class='sub'>" + memberSub(m) + "</div>" + (real ? "<div class='mvp-n'>" + res.mvp.n + "回めくってそろえた</div>" : "") +
       triviaHtml(m, idx) + (more ? "<div class='mvp-more'>タップでほかのプチ情報 ›</div>" : "") + "</div>";
-    h += "<div class='go-stadium'><b>" + esc(m.name) + " 選手</b> に<br>会いに行こう！</div>" + gameCard("次のホームゲーム");
+    h += "<div class='res-sec'>これまでの記録<small>" + L.court(res.court).name + "</small></div>" + rankListHtml(info);
     var c = res.counts;
     h += "<div class='res-stats'><div><small>そろえた組</small><b>" + res.pairs + "</b></div><div><small>最長の連続ゴール</small><b>" + c.maxCombo + "</b></div><div><small>コートクリア</small><b>" + c.clear + "</b></div></div>" +
       "<div class='shot-line'><span>3 POINT <b>" + c.three + "</b></span><span>ナイスメモリー <b>" + c.nice + "</b></span><span>ブザービーター <b>" + c.buzzer + "</b></span></div>";
-    var lines = [{ tl: res.timeline, cls: "cur", label: "今回" }];
-    if (pb) lines.unshift({ tl: L.validTimeline(info.prevTl, pb) ? info.prevTl : null, best: pb, cls: "ref", label: "これまでの自己ベスト" });
-    h += "<div class='res-sec'>得点の進み方</div>" + timelineChart(lines);
+    // 「得点の進み方」のグラフと「獲得した経験値」の欄は出さない（姉妹作に合わせた。経験値そのものは今までどおり入る）
     if (info.opened) h += "<div class='opened'>「<b>" + info.opened.name + "</b>」コートが選べるようになりました<small>ホームのコート選びから</small></div>";
     if (info.newTitles.length) h += "<div class='res-sec'>称号を獲得</div>" + badges(L.TITLES.filter(function (t) { return info.newTitles.indexOf(t.id) >= 0; }), info.newTitles);
-    if (info.gains.length) h += "<div class='res-sec'>獲得した経験値</div><div class='gain-list' id='gain-list'></div>";
+    h += "<div class='go-stadium'>" + (real ? "本日の MVP" : "今日の注目選手") + "<br><b>" + esc(m.name) + " 選手</b> に<br>会場で会いに行こう！</div>" + gameCard("次のホームゲーム");
     body.innerHTML = h;
     $("mvp-av").appendChild(Faces.avatar(m, "120px", "#ED6D00"));
     if (info.isRecord) $("nr-balto").appendChild(Faces.avatar(byId[L.BALTO_ID], "76px", "#ED6D00"));
-    info.gains.forEach(function (gn) {
-      var gl = $("gain-list");
-      var row = document.createElement("div"); row.className = "gain";
-      row.appendChild(Faces.avatar(gn.m, "44px"));
-      row.insertAdjacentHTML("beforeend", "<div class='gain-name'>" + memberLine(gn.m) + "</div>" +
-        "<div class='gain-r'><div class='gain-exp'>+" + gn.add + "<small>EXP</small></div>" +
-        "<div class='gain-lv'>Lv" + gn.lv + (gn.up ? " <em>UP!</em>" : "") + (gn.isNew ? " <em class='nw'>NEW</em>" : "") + "</div></div>");
-      gl.appendChild(row);
-    });
+    match.lastScore = res.score;
     revealScore(res.score, info);
+  }
+  /* ---------- クーポン（見本） ---------- */
+  function renderCoupon() {
+    var now = new Date();
+    $("coupon-body").innerHTML =
+      "<div class='coupon'><div class='coupon-stamp'>見本</div>" +
+      "<img src='assets/logo.png' alt='' draggable='false'>" +
+      "<div class='coupon-title'>来場クーポン</div>" +
+      "<div class='coupon-gift'>会場でこの画面をご提示ください<br><b>オリジナルステッカー プレゼント</b></div>" +
+      "<div class='coupon-meta'>" + now.getFullYear() + "/" + (now.getMonth() + 1) + "/" + now.getDate() + (match && match.lastScore ? "・" + match.lastScore.toLocaleString() + " 点" : "") + "</div>" +
+      "<div class='sample-note'>※ これは見本です。実際にはご利用いただけません。</div></div>" + gameCard();
   }
   function badges(list, got) {
     return "<div class='title-badges'>" + list.map(function (t) {
@@ -465,6 +491,8 @@
     "title-play": function () { startMatch(); },
     "play": function () { startMatch(); },
     "go-home": function () { show("home"); },
+    "coupon": function () { renderCoupon(); show("coupon"); },
+    "back-result": function () { show("result"); },
     "go-cards": function () { show("cards"); },
     "go-records": function () { recCourt = null; show("records"); },
     "go-settings": function () { show("settings"); },

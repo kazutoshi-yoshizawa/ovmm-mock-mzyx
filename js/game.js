@@ -203,10 +203,10 @@
     peekend: function () { Sound.play("flip"); },
     dealend: function () { Sound.play("flip"); },
     clear: function (e) {
-      Sound.play("allfive"); Sound.play("ovation", 1.4);
+      Sound.play("allfive"); Sound.play("ovation", 1.4); Fire.clear();
       bigText("コートクリア！", "strong", { sub: "+" + num(e.pts), ms: 800, top: 17, size: 44 }); rain(80);   // 新しいカードを隠さないよう、短く
     },
-    deal: function (e) { if (G.onMeet) G.onMeet(e.ids, true); build(); },
+    deal: function (e) { if (G.onMeet) G.onMeet(e.ids, true); build(); },   // そろった場所の炎は、新しいカードの上に残さない（下の clear で消す）
     last: function () { Sound.play("whistle"); bigText("ラストプレー！", "cheer", { sub: "あと1枚めくれます", ms: 1900, top: 13, size: 32 }); },
     half: function (e) {
       G.active = false; hud();
@@ -325,7 +325,7 @@
     if (c < 2) return;
     el.className = "combo-pop st" + stageOf(c);
     el.innerHTML = "<b>" + c + "</b> コンボ <small>×" + L.comboMult(c).toFixed(1) + "</small>";
-    el.style.left = $("combo").offsetLeft + "px";              // 下段の「連続ゴール」の上に重ねる（カードの名前の札を隠さない）
+    requestAnimationFrame(function () { el.style.left = $("combo").offsetLeft + "px"; });   // 下段の「連続ゴール」の上に重ねる（数字が書きかわって位置が決まってから）
     void el.offsetWidth; el.classList.add("show");
     comboTimer = setTimeout(function () { el.classList.remove("show"); }, 1600);   // 「動きを減らす」でも、同じ長さで消える
   }
@@ -355,7 +355,7 @@
     layer.appendChild(el);
     if (st === 3 && !G.reduce) {                               // コールのカードの後ろから、カードより高く燃え上がる炎
       var cw = card.offsetWidth, chh = card.offsetHeight, top = layer.clientHeight * 0.46 - el.offsetHeight / 2;
-      Fire.add(layer.clientWidth / 2, top + chh * 0.99, cw * 1.22, chh * 1.6, CALL_MS + 100, { delay: 300, sparks: 1.6 });   // カードが出きってから（出かけの半透明のカードごしに見えないように）
+      Fire.add(layer.clientWidth / 2, top + chh * 0.99, cw * 1.22, chh * 1.6, CALL_MS - 220, { delay: 220, sparks: 1.6 });   // カードが出きってから出し、カードと同時に消える（配り直しの新しいカードにかぶらないように）
     }
     after(CALL_MS, function () { el.remove(); });
   }
@@ -373,7 +373,7 @@
   function hcBar(e) {
     var bar = $("hc-bar"), who = G.members[e.id], av = Faces.avatar(who, "52px"); av.classList.add("ring-gold");
     bar.innerHTML = ""; bar.appendChild(av);
-    bar.insertAdjacentHTML("beforeend", "<div class='hcb-text'><small>" + esc(G.roleOf(who)) + "</small><b>" + esc(who.name) + "</b><em>HC の作戦！ 全カードオープン</em></div><strong>+" + num(e.pts) + "</strong>");
+    bar.insertAdjacentHTML("beforeend", "<div class='hcb-text'><small>" + esc(G.roleOf(who)) + "</small><b>" + esc(who.name) + "</b><em>HC の作戦！ 全カードオープン" + (e.three ? "・3 POINT!" : "") + (e.combo > 1 ? "・" + e.combo + "コンボ" : "") + "</em></div><strong>+" + num(e.pts) + "</strong>");
     bar.classList.add("on");
     after(M.PEEK_MS, function () { bar.classList.remove("on"); });
   }

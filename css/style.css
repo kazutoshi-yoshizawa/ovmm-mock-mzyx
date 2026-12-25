@@ -911,7 +911,7 @@ body.reduce .quiz-burst { animation: none; opacity: 1; }
 .court-pick[hidden] { display: none; }
 /* ---------- コンボ表示（2026-12-24・パズルと同じ札。下段の右上にふわっと出て消える） ---------- */
 .game-foot { position: relative; }
-.combo-pop { position: absolute; z-index: 6; left: 96px; bottom: 1px; font-weight: 900; font-size: 14px; line-height: 28px; color: #fff; background: var(--bg); border: 2px solid var(--orange); border-radius: 999px; padding: 0 11px; opacity: 0; pointer-events: none; white-space: nowrap; }
+.combo-pop { position: absolute; z-index: 6; left: 96px; bottom: 1px; font-weight: 900; font-size: 14px; line-height: 28px; color: #fff; background: var(--bg); border: 2px solid var(--orange); border-radius: 999px; padding: 0 7px; opacity: 0; pointer-events: none; white-space: nowrap; }
 .combo-pop b { font-size: 20px; color: var(--orange-l); }
 .combo-pop small { color: var(--orange-l); font-size: 13px; }
 body.reduce .combo-pop.show { animation: none; opacity: 1; }
